@@ -15,7 +15,7 @@ import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
-import { listRow, pageText } from '../../../../lib/listRow.ts';
+import { listRow } from '../../../../lib/listRow.ts';
 import { fitName, fitWidth, lineNumber, truncateText } from '../../../../lib/text.ts';
 import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 
@@ -110,7 +110,13 @@ export function playlistLibraryView(
 		);
 	};
 	const pager = (page: number, pages: number, ...actions: ButtonBuilder[]) =>
-		listRow({ page: page + 1, pages, turnId: (_page, direction) => libraryId.encode(direction, { sessionId: id }), actions });
+		listRow({
+			page: page + 1,
+			pages,
+			turnId: (_page, direction) => libraryId.encode(direction, { sessionId: id }),
+			jumpId: libraryId.encode('page', { sessionId: id }),
+			actions
+		});
 
 	if (state.kind === 'list') {
 		const pages = libraryPageCount(state, playlists.length);
@@ -118,7 +124,7 @@ export function playlistLibraryView(
 		const shown = libraryListPage(page, playlists);
 		view.addTextDisplayComponents((text) =>
 			text.setContent(
-				`### ${emoji('folder')} 내 음악 보관함\n${shown.length ? `-# ${[`플레이리스트 ${playlists.length}개`, pageText(page + 1, pages)].filter(Boolean).join(', ')}` : '아직 플레이리스트가 없어요. 새로 만들어 보세요.'}`
+				`### ${emoji('folder')} 내 음악 보관함\n${shown.length ? `-# 플레이리스트 ${playlists.length}개` : '아직 플레이리스트가 없어요. 새로 만들어 보세요.'}`
 			)
 		);
 		addSeparator(view);
@@ -194,7 +200,7 @@ export function playlistLibraryView(
 		playlist,
 		[
 			removing ? `### ${emoji('trash')} ${label(playlist.name)}에서 뺄 곡을 골라요` : `### ${label(playlist.name)}`,
-			`-# ${tracks.length ? [sizeText(tracks.length, totalMs), pageText(page + 1, pages)].filter(Boolean).join(', ') : '아직 곡이 없어요'}`,
+			`-# ${tracks.length ? sizeText(tracks.length, totalMs) : '아직 곡이 없어요'}`,
 			description ? label(description, 160) : null
 		]
 			.filter(Boolean)
@@ -219,8 +225,7 @@ export function playlistLibraryView(
 					page,
 					pages,
 					button('play', '전체 재생', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
-					button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
-					button('import', '링크로 가져오기').setEmoji(emoji('link'))
+					button('add', '곡 추가').setEmoji(emoji('inbox_tray'))
 				)
 	);
 	if (named.length) {
@@ -237,7 +242,11 @@ export function playlistLibraryView(
 		);
 	}
 	if (removing) return view;
-	const manage = [button('home', '보관함으로'), button('removePick', '곡 빼기').setDisabled(!tracks.length)];
+	const manage = [
+		button('home', '보관함으로'),
+		button('import', '링크로 가져오기').setEmoji(emoji('link')),
+		button('removePick', '곡 빼기').setDisabled(!tracks.length)
+	];
 	if (playlist.name !== FAVORITES_PLAYLIST_NAME) manage.push(button('delete', '목록 지우기', ButtonStyle.Danger));
 	view.addActionRowComponents(buttons(...manage));
 	return view;

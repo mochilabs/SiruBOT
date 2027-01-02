@@ -1,3 +1,4 @@
+import { pageModal } from '../../../../lib/pageJump.ts';
 import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
 	ActionRowBuilder,
@@ -100,21 +101,8 @@ export function seekModal(): ModalBuilder {
 		);
 }
 
-export function queuePageModal({ page, pages }: { page: number; pages: number }): ModalBuilder {
-	return new ModalBuilder()
-		.setCustomId(controllerId.encode('queuePageForm'))
-		.setTitle('대기열 쪽 이동')
-		.addComponents(
-			inputRow(
-				new TextInputBuilder()
-					.setCustomId(controllerId.encode('queuePageNumber'))
-					.setLabel(`몇 쪽을 볼까요? (1~${pages})`)
-					.setPlaceholder(`지금 ${page}쪽`)
-					.setStyle(TextInputStyle.Short)
-					.setMaxLength(4)
-			)
-		);
-}
+export const queuePageModal = (position: { page: number; pages: number }): ModalBuilder =>
+	pageModal({ formId: controllerId.encode('queuePageForm'), fieldId: controllerId.encode('queuePageNumber'), ...position });
 
 export interface VolumeLevels {
 	music: number;

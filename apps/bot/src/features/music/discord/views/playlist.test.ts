@@ -109,7 +109,7 @@ describe('링크로 가져오기 화면', () => {
 		expect(rows(list)).toEqual([['create', 'import'], ['open']]);
 		const detail = { playlist: playlists[0], tracks: entries.slice(0, 2) } as unknown as Detail;
 		const tracks = playlistLibraryView('s', { kind: 'tracks', playlistId: 'p0', page: 0 }, playlists as Lists, detail).toJSON();
-		expect(rows(tracks)).toEqual([['play', 'add', 'import'], ['playTrack'], ['home', 'removePick', 'delete']]);
+		expect(rows(tracks)).toEqual([['play', 'add'], ['playTrack'], ['home', 'import', 'removePick', 'delete']]);
 	});
 
 	it('곡 빼기를 누른 화면에서만 고른 곡을 빼요', () => {

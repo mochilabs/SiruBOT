@@ -3,6 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
+import { pageModal } from '../../../../lib/pageJump.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -13,7 +14,7 @@ import { redrawQueue, replyNotQueueOwner } from '../utils/queueActions.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { resolveQueueTrack } from '../utils/queueSelection.ts';
 import { decodeQueueButtonId, queueViewId, type QueueButtonView } from '../utils/queueViewId.ts';
-import { queueClearedText, queueOwnRemovedText, queueRemovedText, queueShuffledText } from '../views/queue.ts';
+import { queueClearedText, queueOwnRemovedText, queuePages, queueRemovedText, queueShuffledText } from '../views/queue.ts';
 import { songSearchModal } from '../views/search.ts';
 
 export default class QueueViewButtonHandler extends InteractionHandler {
@@ -38,6 +39,16 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 					components: [queueScreen(player, { ownerId: view.ownerId, page: view.page })],
 					flags: [MessageFlags.IsComponentsV2]
 				});
+				return;
+			case 'pageOpen':
+				await interaction.showModal(
+					pageModal({
+						formId: queueViewId.encode('pageForm', { ownerId: view.ownerId, page: view.page }),
+						fieldId: queueViewId.encode('pageNumber'),
+						page: view.page,
+						pages: queuePages(player)
+					})
+				);
 				return;
 			case 'add':
 				await interaction.showModal(songSearchModal(queueViewId.encode('addForm', { ownerId: view.ownerId, page: view.page })));

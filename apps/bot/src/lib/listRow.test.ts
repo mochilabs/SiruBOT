@@ -33,6 +33,18 @@ describe('listRow', () => {
 		expect(() => build(1, 1, ['a', 'b', 'c', 'd'].map(action))).toThrow(RangeError);
 	});
 
+	it('번호 버튼은 화살표 사이에 들어가고, 그만큼 버튼을 덜 받아요', () => {
+		const jump = (actions: ButtonBuilder[]) =>
+			listRow({ page: 2, pages: 9, turnId: (_page, direction) => direction, jumpId: 'jump', actions }).toJSON().components;
+		expect(jump([action('a')])).toMatchObject([
+			{ custom_id: 'prev' },
+			{ custom_id: 'jump', label: '2/9' },
+			{ custom_id: 'next' },
+			{ custom_id: 'a' }
+		]);
+		expect(() => jump([action('a'), action('b'), action('c')])).toThrow(RangeError);
+	});
+
 	it('목록 화면은 쪽 넘기는 버튼을 따로 만들지 않아요', () => {
 		const offenders = readdirSync(SRC_ROOT, { recursive: true, encoding: 'utf8' })
 			.map((file) => file.split(path.sep).join('/'))

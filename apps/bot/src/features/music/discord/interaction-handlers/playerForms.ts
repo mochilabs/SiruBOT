@@ -3,6 +3,7 @@ import { emoji } from '@sirubot/utils';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from '@sirubot/utils/playerLimits';
 import { MessageFlags, type ModalSubmitInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
+import { parsePage } from '../../../../lib/pageJump.ts';
 import * as guildPlayback from '../../../../services/guildSettings/playback.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
@@ -66,7 +67,7 @@ export default class PlayerFormsHandler extends InteractionHandler {
 		const { pages } = panelQueuePages(player);
 		// 입력창을 여는 사이 한 쪽으로 줄었으면 고를 것이 없어서 화면만 새로 그려요.
 		if (pages > 1) {
-			turnPanelQueue(player, parseLevel(interaction.fields.getTextInputValue(controllerId.encode('queuePageNumber')), '쪽 번호', 1, pages));
+			turnPanelQueue(player, parsePage(interaction.fields.getTextInputValue(controllerId.encode('queuePageNumber')), pages));
 		}
 		await interaction.deferUpdate();
 		this.container.playerNotifier.updateController(player);

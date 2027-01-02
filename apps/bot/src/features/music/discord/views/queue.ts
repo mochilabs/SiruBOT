@@ -13,7 +13,7 @@ import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { requesterIdOf } from '../../lavalink/requester.ts';
 import { josa } from '../../../../lib/josa.ts';
-import { listRow, pageText } from '../../../../lib/listRow.ts';
+import { listRow } from '../../../../lib/listRow.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { clampQueuePage, queueViewId } from '../utils/queueViewId.ts';
@@ -24,6 +24,8 @@ export const QUEUE_PAGE_SIZE = 10;
 const QUICK_MOVE_POSITIONS = 10;
 export const MOVE_TO = { first: 'first', last: 'last', custom: 'custom' } as const;
 
+export const queuePages = (player: Player | undefined): number =>
+	player ? Math.max(1, Math.ceil(getUserQueuedTracks(player).length / QUEUE_PAGE_SIZE)) : 1;
 export const queuePageOf = (index: number): number => Math.floor(index / QUEUE_PAGE_SIZE) + 1;
 
 const row = <T extends ButtonBuilder | StringSelectMenuBuilder>(...components: T[]) => new ActionRowBuilder<T>().addComponents(components);
@@ -53,7 +55,7 @@ export interface QueueListProps {
 
 export function queueList({ player, page: requestedPage, ownerId, feedback }: QueueListProps) {
 	const tracks = getUserQueuedTracks(player);
-	const totalPages = Math.max(1, Math.ceil(tracks.length / QUEUE_PAGE_SIZE));
+	const totalPages = queuePages(player);
 	const page = clampQueuePage(requestedPage, totalPages);
 	const start = (page - 1) * QUEUE_PAGE_SIZE;
 	const pageTracks = tracks.slice(start, start + QUEUE_PAGE_SIZE);
@@ -65,7 +67,7 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 		(track, index) =>
 			`${lineNumber(start + index + 1)} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })}${lengthSuffix(track)}`
 	);
-	const footer = [pageText(page, totalPages), `총 ${tracks.length}곡`, remaining].filter(Boolean).join(', ');
+	const footer = [`총 ${tracks.length}곡`, remaining].filter(Boolean).join(', ');
 
 	const container = createContainer();
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
@@ -75,11 +77,16 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 		button(queueViewId.encode('add', { ownerId, page }), '노래 추가', ButtonStyle.Primary).setEmoji(emoji('inbox_tray')),
 		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
 			.setEmoji(emoji('shuffle'))
-			.setDisabled(tracks.length < 2),
-		button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)
+			.setDisabled(tracks.length < 2)
 	];
 	container.addActionRowComponents(
-		listRow({ page, pages: totalPages, turnId: (target) => queueViewId.encode('page', { ownerId, page: target }), actions })
+		listRow({
+			page,
+			pages: totalPages,
+			turnId: (target) => queueViewId.encode('page', { ownerId, page: target }),
+			jumpId: queueViewId.encode('pageOpen', { ownerId, page }),
+			actions
+		})
 	);
 
 	const version = queueVersion(player);
@@ -99,9 +106,9 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 			)
 		);
 	}
-	if (countBy(tracks, ownerId) >= 2) {
-		container.addActionRowComponents(row(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기')));
-	}
+	const removals = [button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)];
+	if (countBy(tracks, ownerId) >= 2) removals.unshift(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기'));
+	container.addActionRowComponents(row(...removals));
 	return container;
 }
 

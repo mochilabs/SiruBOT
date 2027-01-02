@@ -22,10 +22,10 @@ Every screen is one of two kinds. Settle the kind and its row order before writi
 
 **List screens** (items across pages: chart, queue, library, TTS dictionary), top to bottom:
 
-1. One text block: `###` heading, the items, then one `-#` line holding the page (`pageText`) and totals. With a cover, put the heading and the items in the same Section as the Thumbnail. Items may sit below it only when the heading block itself is three lines or more; anything shorter leaves an empty gap beside the image.
-2. One button row from `listRow` (`lib/listRow.ts`): `←` `→` plus up to three actions, most used first and only that one Primary. `listRow.test.ts` fails on a hand-made pager.
+1. One text block: `###` heading, the items, then one `-#` line with totals, plus the page (`pageText`) when the pager has no number button. With a cover, put the heading and the items in the same Section as the Thumbnail. Items may sit below it only when the heading block itself is three lines or more; anything shorter leaves an empty gap beside the image.
+2. One button row from `listRow` (`lib/listRow.ts`): the three-button pager `←` `2/10` `→` plus up to two actions, most used first and only that one Primary. The number button opens `pageModal` (`lib/pageJump.ts`) to jump to a page; read the answer with `parsePage`. The chart card alone drops the number (`jumpId`) to fit three play buttons. `listRow.test.ts` fails on a hand-made pager.
 3. The select that picks one of the items shown above it.
-4. At most one more row, for moving elsewhere (another chart, back to the library).
+4. At most one more row: moving elsewhere, managing, and everything destructive (another chart, back to the library, clear the queue).
 
 **Form screens** (settings, setup, filters), top to bottom: text with the current values, selects, then one button row with the main action first and back last.
 

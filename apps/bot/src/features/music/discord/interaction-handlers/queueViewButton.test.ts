@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import QueueFormsHandler from './queueForms.ts';
 import QueueViewButtonHandler from './queueViewButton.ts';
 import QueueViewSelectHandler from './queueViewSelect.ts';
 import { createQueueControl } from '../../application/queueControlService.ts';
@@ -94,7 +95,7 @@ function customIds(rendered: unknown): string[] {
 }
 
 function pageOf(rendered: unknown): number {
-	return Number(/(\d+)\/\d+쪽/.exec(JSON.stringify(rendered))![1]);
+	return Number(/"label":"(\d+)\/\d+"/.exec(JSON.stringify(rendered))![1]);
 }
 
 function idFor(rendered: unknown, action: string): string {
@@ -152,6 +153,29 @@ describe('queue view state is per view, not per player', () => {
 		mocks.allowed.mockResolvedValue(true);
 		mocks.skip.mockResolvedValue(undefined);
 		mocks.preload.mockResolvedValue(undefined);
+	});
+
+	describe('쪽 번호로 이동하기', () => {
+		const forms = new QueueFormsHandler({} as never, {} as never);
+		async function jump(typed: string) {
+			const opened = await click(USER_A, idFor(render(player, USER_A, 2), 'pageOpen'));
+			const modal = opened.showModal.mock.calls[0]![0].toJSON();
+			expect(JSON.stringify(modal)).toContain('1~4');
+			const submitted = { ...baseInteraction(USER_A, modal.custom_id), fields: { getTextInputValue: () => typed } };
+			const parsed = forms.parse(submitted as never);
+			if (!parsed.isSome()) throw new Error('입력창을 받지 못했어요');
+			await forms.run(submitted as never, parsed.unwrap() as never);
+			return submitted;
+		}
+
+		it('입력한 쪽으로 옮겨요', async () => {
+			const submitted = await jump('3쪽');
+			expect(pageOf(submitted.editReply.mock.calls[0]![0].components[0].toJSON())).toBe(3);
+		});
+
+		it('없는 쪽이면 쓸 수 있는 번호를 알려요', async () => {
+			await expect(jump('5')).rejects.toThrow('**1**부터 **4**까지');
+		});
 	});
 
 	it('two users paging the same player do not affect each other', async () => {
