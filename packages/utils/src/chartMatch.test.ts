@@ -27,6 +27,13 @@ describe('차트 곡 고르기', () => {
 		expect(pickChartTrack(entry, [stage])).toBe(stage);
 	});
 
+	it('안무 거울 모드는 거르고, 다른 언어 버전은 원래 버전보다 뒤에 둬요', () => {
+		const english = track('ILLIT Magnetic (English Ver.) (Official Audio)', 'ILLIT');
+		const lyrics = track('ILLIT - Magnetic [가사/Lyrics]', '가사 채널');
+		expect(pickChartTrack(entry, [track('ILLIT Magnetic Mirror Mode', '춤 채널'), english, lyrics])).toBe(lyrics);
+		expect(pickChartTrack({ title: 'Magnetic (English Ver.)', artist: 'ILLIT' }, [lyrics, english])).toBe(english);
+	});
+
 	it('가수 채널이라도 공연이나 예고편이면 음원으로 보지 않아요', () => {
 		const lyrics = track('ILLIT - Magnetic [가사/Lyrics]', '가사 채널');
 		expect(pickChartTrack(entry, [track("Magnetic WORLD TOUR 'GRAVITY'", 'ILLIT'), track('다른가수 X ILLIT - Magnetic', 'ILLIT'), lyrics])).toBe(

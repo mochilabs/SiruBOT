@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { parseApple } from './apple.ts';
 import { createGenie, parseGenie } from './genie.ts';
 import { parseMelon } from './melon.ts';
 
@@ -34,5 +35,26 @@ describe('지니 차트', () => {
 	it('두 쪽을 차례로 읽어 합쳐요', async () => {
 		const fetchHtml = vi.fn(async (url: string) => `<table>${url.endsWith('pg=1') ? genieRow(1, '가', 'A') : genieRow(51, '나', 'B')}</table>`);
 		await expect(createGenie(0).fetch(fetchHtml)).resolves.toMatchObject([{ rank: 1 }, { rank: 51 }]);
+	});
+});
+
+describe('Apple Music 한국 차트', () => {
+	it('적힌 순서를 순위로 읽어요', () => {
+		const json = JSON.stringify({
+			feed: {
+				results: [
+					{ name: '첫 곡', artistName: '가수A' },
+					{ name: '둘째 곡', artistName: '가수B & 가수C' }
+				]
+			}
+		});
+		expect(parseApple(json)).toEqual([
+			{ rank: 1, title: '첫 곡', artist: '가수A' },
+			{ rank: 2, title: '둘째 곡', artist: '가수B & 가수C' }
+		]);
+	});
+
+	it('모양이 다른 응답은 실패로 봐요', () => {
+		expect(() => parseApple('{"feed":{}}')).toThrow();
 	});
 });
