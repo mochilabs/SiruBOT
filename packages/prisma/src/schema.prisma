@@ -739,3 +739,23 @@ model OhaasaRank {
 
   @@id([date, zodiacCode])
 }
+
+// Last good copy of each outside music chart (crawler writes it on every successful read).
+model MusicChart {
+  // MusicChartId in @sirubot/utils/charts
+  id        String   @id
+  fetchedAt DateTime
+  // MusicChartEntry[]
+  entries   Json
+}
+
+// YouTube match of a chart song, searched once when somebody first plays it (bot writes it).
+model ChartTrack {
+  // chartSongKey in @sirubot/utils/chartMatch
+  key        String   @id
+  title      String
+  artist     String
+  // Lavalink track data. Null when nothing matched.
+  encoded    String?
+  searchedAt DateTime
+}

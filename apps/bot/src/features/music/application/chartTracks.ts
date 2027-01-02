@@ -1,19 +1,20 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chartSearchQuery, chartSongKey, pickChartTrack } from '@sirubot/utils/chartMatch';
 import type { MusicChartEntry } from '@sirubot/utils/charts';
+import type { PrismaClient } from '@sirubot/prisma';
 import type { Track } from 'lavalink-client';
-import type { CacheStore } from '../../../lib/cacheStore.ts';
 import type { SearchNode } from './playlistPlayback.ts';
 
-const FOUND_SECONDS = 30 * 24 * 60 * 60;
-const MISSING_SECONDS = 24 * 60 * 60;
-const MISSING = '-';
+const DAY_MS = 24 * 60 * 60_000;
+/** 지워진 영상이 계속 남지 않게 찾은 곡도 다시 찾아요. */
+const FOUND_MS = 30 * DAY_MS;
+const MISSING_MS = DAY_MS;
 /** 첫 다섯 곡은 바로 찾아 재생을 시작하고, 그 뒤로는 천천히 찾아요. 몰아서 검색하면 유튜브가 노드 IP의 응답을 끊어요. */
 const SEARCH_BURST = 5;
 const SEARCH_GAP_MS = 2_000;
 
 export interface ChartTrackDeps {
-	store: Pick<CacheStore, 'get' | 'set'>;
+	db: Pick<PrismaClient, 'chartTrack'>;
 	logger: { warn(message: string): void };
 	now?: () => number;
 	wait?: (ms: number) => Promise<unknown>;
@@ -23,7 +24,7 @@ export interface ChartTrackDeps {
 export class ChartTrackResolver {
 	private readonly now: () => number;
 	private readonly wait: (ms: number) => Promise<unknown>;
-	private readonly searching = new Map<string, Promise<string>>();
+	private readonly searching = new Map<string, Promise<string | null>>();
 	/** 다음 검색을 해도 되는 시각이에요. 쉬는 동안 `SEARCH_BURST`번까지 몫이 쌓여요. */
 	private nextSearchAt = -Infinity;
 
@@ -40,27 +41,37 @@ export class ChartTrackResolver {
 	}
 
 	private async resolve(entry: MusicChartEntry, node: SearchNode, requester: unknown): Promise<Track | undefined> {
-		const key = `sirubot:chart-track:v1:${chartSongKey(entry)}`;
-		const saved = await this.deps.store.get(key).catch(() => null);
-		if (saved === MISSING) return undefined;
+		const key = chartSongKey(entry);
+		const saved = await this.load(key);
+		if (saved && saved.encoded === null) return undefined;
 		// 노드의 플러그인 버전이 바뀌면 저장한 곡을 못 풀 수 있어서, 그때는 다시 찾아요.
-		const decoded = saved ? await node.decode.singleTrack(saved, requester).catch(() => null) : null;
+		const decoded = saved?.encoded ? await node.decode.singleTrack(saved.encoded, requester).catch(() => null) : null;
 		if (decoded) return decoded;
 
 		const pending = this.searching.get(key) ?? this.search(key, entry, node).finally(() => this.searching.delete(key));
 		this.searching.set(key, pending);
-		const found = await pending;
-		return found === MISSING ? undefined : ((await node.decode.singleTrack(found, requester)) ?? undefined);
+		const encoded = await pending;
+		return encoded === null ? undefined : ((await node.decode.singleTrack(encoded, requester)) ?? undefined);
 	}
 
-	private async search(key: string, entry: MusicChartEntry, node: SearchNode): Promise<string> {
+	private async load(key: string): Promise<{ encoded: string | null } | null> {
+		const row = await this.deps.db.chartTrack.findUnique({ where: { key } }).catch((error: unknown) => {
+			this.deps.logger.warn(`[chart] 저장한 곡을 불러오지 못했어요: ${String(error)}`);
+			return null;
+		});
+		const keepMs = row?.encoded ? FOUND_MS : MISSING_MS;
+		return row && row.searchedAt.getTime() + keepMs > this.now() ? row : null;
+	}
+
+	private async search(key: string, entry: MusicChartEntry, node: SearchNode): Promise<string | null> {
 		await this.takeTurn();
 		const { tracks } = await node.search({ query: chartSearchQuery(entry), source: 'ytsearch' }, undefined);
-		const found = pickChartTrack(entry, tracks)?.encoded ?? MISSING;
-		await this.deps.store
-			.set(key, found, found === MISSING ? MISSING_SECONDS : FOUND_SECONDS)
+		const encoded = pickChartTrack(entry, tracks)?.encoded ?? null;
+		const data = { title: entry.title, artist: entry.artist, encoded, searchedAt: new Date(this.now()) };
+		await this.deps.db.chartTrack
+			.upsert({ where: { key }, create: { key, ...data }, update: data })
 			.catch((error: unknown) => this.deps.logger.warn(`[chart] 찾은 곡을 저장하지 못했어요: ${String(error)}`));
-		return found;
+		return encoded;
 	}
 
 	private async takeTurn(): Promise<void> {

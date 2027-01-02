@@ -191,7 +191,11 @@ services:
       - path: ../apps/crawler/.env
         required: false
     environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   dashboard:
