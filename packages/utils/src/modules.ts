@@ -41,6 +41,7 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'nowplaying',
 			'queue',
 			'playlist',
+			'chart',
 			'Play This'
 		],
 		componentNamespaces: [
@@ -55,7 +56,8 @@ export const BOT_MODULES: readonly BotModule[] = [
 			'panel',
 			'recommend',
 			'track-save',
-			'added-track'
+			'added-track',
+			'chart'
 		],
 		messageFeatures: [{ id: 'music-channel', summary: '음악 고정 채널에 곡 이름이나 링크를 쓰면 바로 재생해요' }],
 		toggleable: true

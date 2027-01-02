@@ -176,6 +176,12 @@ export const addedTrackId = defineCustomId({
 	actions: { change: {}, favorite: {}, cancel: {}, pick: {}, platform: {} }
 });
 
+export const chartId = defineCustomId({
+	namespace: 'chart',
+	version: 1,
+	actions: { pick: {}, play: { count: field.uint({ maxDigits: 3 }) } }
+});
+
 export const voteSkipId = defineCustomId({
 	namespace: 'skip-vote',
 	version: 1,

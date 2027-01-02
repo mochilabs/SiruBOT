@@ -12,6 +12,7 @@ import { parseHelpPage, type HelpContext } from './helpCatalog.ts';
 function hasBackend(commandName: string): boolean {
 	const name = commandName.toLowerCase();
 	if (name === 'tts' || name === 'say' || name === 'read aloud') return container.ttsService.isEnabled();
+	if (name === 'chart') return container.crawler.isEnabled();
 	return name !== 'emojimaker' || container.emojiMaker.isEnabled();
 }
 

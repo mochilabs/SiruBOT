@@ -5,6 +5,7 @@ import { redactTtsStreamUrls } from '../../../../lib/ttsStreamUrl.ts';
 import { CustomPlayer } from '../player/customPlayer.ts';
 import type { LavalinkDeps } from '../deps.ts';
 import { cancelPendingInvalidate, getTargetNextTrack, getTrackUid, notifyQueueMutated, type QueueMutationOptions } from '../queue/queueWrapper.ts';
+import { isPendingTrack } from '../queue/pendingTrack.ts';
 import { isTtsClip } from '../requester.ts';
 import { isSameEncodedTrack, isSameTrack, normalizeTrackEncoded, syncQueueToNowPlaying } from './playbackWatchdog.ts';
 import { retryOnMixerConflict, type ArmRequestOptions } from '../mixerProtocol.ts';
@@ -188,7 +189,12 @@ export async function handleMixerNeedNext(deps: LavalinkDeps, player: CustomPlay
 
 	if (stale()) return;
 
+	if (isPendingTrack(getTargetNextTrack(player))) {
+		await deps.chartTracks?.prepareNext(player);
+		if (stale()) return;
+	}
 	const target = getTargetNextTrack(player);
+	if (isPendingTrack(target)) return;
 	const key = randomUUID();
 	let retried = false;
 
@@ -272,6 +278,11 @@ async function recover(deps: LavalinkDeps, player: CustomPlayer, reason: 'stale'
 		return;
 	}
 
+	if (isPendingTrack(getTargetNextTrack(player))) {
+		const seq = rt(player).transitionSeq;
+		await deps.chartTracks?.prepareNext(player, { now: true });
+		if (seq !== rt(player).transitionSeq || isOverrideInFlight(player)) return;
+	}
 	const head = getTargetNextTrack(player) ?? (player.queue.tracks[0] as Track | undefined);
 	if (serverEncoded) {
 		const serverTrack = await fetchServerTrackById(player);
@@ -385,6 +396,11 @@ async function coldStart(deps: LavalinkDeps, player: CustomPlayer, ended: string
 		return;
 	}
 
+	if (!preShiftedByLibrary && isPendingTrack(getTargetNextTrack(player))) {
+		const seq = rt(player).transitionSeq;
+		await deps.chartTracks?.prepareNext(player, { now: true });
+		if (seq !== rt(player).transitionSeq || isOverrideInFlight(player)) return;
+	}
 	// lavalink-client's queueTrackEnd may already have shifted the next track into queue.current.
 	const next =
 		preShiftedByLibrary && player.queue.current && !isSameEncodedTrack(player.queue.current.encoded, ended)

@@ -135,6 +135,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
   }, [controlsDisabled]);
 
   const totalMs = queue.reduce((sum, track) => sum + (track.isStream ? 0 : track.durationMs), 0);
+  // 영상을 아직 안 찾은 차트 곡은 길이가 0으로 와요.
+  const atLeast = queue.some((track) => !track.isStream && track.durationMs === 0) ? " 이상" : "";
   const hiddenCount = Math.max(0, queueLength - queue.length);
 
   async function runQueueAction(
@@ -203,7 +205,7 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
         <h3 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
           대기열
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {queueLength}곡{totalMs > 0 ? `, ${formatTime(totalMs / 1000)}` : ""}
+            {queueLength}곡{totalMs > 0 ? `, ${formatTime(totalMs / 1000)}${atLeast}` : ""}
           </span>
         </h3>
 
@@ -298,7 +300,7 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                 </p>
               </div>
               <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline">
-                {track.isStream ? "스트림" : formatDuration(track.durationMs)}
+                {track.isStream ? "스트림" : track.durationMs > 0 ? formatDuration(track.durationMs) : ""}
               </span>
               <div className="ml-auto hidden shrink-0 items-center gap-0.5 sm:flex">
                 <Button

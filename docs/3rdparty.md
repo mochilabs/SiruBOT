@@ -31,7 +31,7 @@
 | 3RD-05 | `lavalink-client` | Bot client library | Patched `2.11.3` (`apps/bot/package.json`) | `LavalinkManager`, Player / QueueStore hooks | `autoSkip: false` is required |
 | 3RD-06 | `discord.js` + `@sapphire/framework` | Bot framework | `^14.29.0` / `^5.5.1` | Slash command and precondition registration | Bot conventions are in `.claude/skills/sapphire-command` |
 | 3RD-07 | Prisma, Redis, Fastify, Next.js, Takumi, Sentry, etc. | Runtime dependencies | See table in Section 2 | Type and client contracts | Run `yarn generate` first |
-| 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers, Netease, Lrcmux | External HTTP | `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
+| 3RD-08 | lrclib, Open-Meteo, tracker.delivery, TV Asahi, YouTube internal API, Deezer, MusicBrainz, OpenAI-compatible LLM, side servers, Netease, Lrcmux | External HTTP | `apps/crawler/src/providers/*`, `apps/data-api/src/providers/*`, `packages/isrc/src/providers/*`, bot clients | REST, including unofficial APIs | YouTube's internal API can change without notice |
 
 For the overall system diagram, see [System Context in `architecture.md`, Section 2](./architecture.md#2-system-context). For the relationship between mixer and SiruBOT, consult the `../lavalink_mixer` documentation.
 
@@ -145,25 +145,25 @@ All callers live in `mixerService.ts`. The plugin's `api/openapi.yaml` is the fu
 | `fastify` | `^5.12.7` | data-api/shardmanager | `@fastify/websocket ^11.3.4`, `@fastify/autoload ^6.5.1` |
 | `next` / `react` | `16.4.3` / `19.3.1` | dashboard | Dev and build both use Turbopack (`AGENTS.md`). |
 | `@takumi-rs/core` / `@takumi-rs/wasm` / `@takumi-rs/helpers` / `react` | `^2.22.1` / `^2.22.1` / `^2.22.1` / `19.3.1` | data-api (`core`), dashboard (`wasm`) | Every card renderer (`apps/data-api/src/renderers/`, written as TSX) and browser greeting preview (`@takumi-rs/wasm`). `react` on data-api is only the JSX runtime and types; `fromJsx` runs without react-dom |
-| `youtubei.js` | `18.3.0` (exact pin) | data-api | See 3RD-08e |
+| `youtubei.js` | `18.3.0` (exact pin) | crawler | See 3RD-08e |
 | `zod` | `^4.6.7` | All apps | Contract schema language |
 | `ws` | `^8.23.0` | shardmanager/shardclient | Shard WebSocket protocol |
 | `@sentry/node` + `@sentry/profiling-node` | `^9.47.2` | bot/utils | `apps/bot/src/core/sentry.ts` |
-| `undici` / `tslog` | `^7.30.1` / `^4.11.0` | `undici`: data-api/shardmanager/utils. `tslog`: bot/data-api/app-kit/utils | HTTP / logging |
+| `undici` / `tslog` | `^7.30.1` / `^4.11.0` | `undici`: crawler/shardmanager/utils. `tslog`: bot/data-api/app-kit/utils | HTTP / logging |
 
 ---
 
 ## 3. External HTTP Services
 
-Most providers are called from `apps/data-api/src/providers/*`; the ISRC lookups live in `packages/isrc`, and a few side servers are called by the bot directly (3RD-08j to 3RD-08m). **TTL behavior, error mapping, and endpoint schemas are defined in [./api-data-api.md](./api-data-api.md)**. This section documents only the contract surface: target, caller, and risk.
+Sites that are read (lyrics, horoscope, YouTube) are called from `apps/crawler/src/providers/*`, other APIs from `apps/data-api/src/providers/*`; the ISRC lookups live in `packages/isrc`, and a few side servers are called by the bot directly (3RD-08j to 3RD-08m). **TTL behavior, error mapping, and endpoint schemas are defined in [./api-data-api.md](./api-data-api.md)**. This section documents only the contract surface: target, caller, and risk.
 
 | ID | Target | Endpoint / Source | Caller | Contract Risk |
 |---|---|---|---|---|
-| 3RD-08a | lrclib (lyrics) | `https://lrclib.net/api` (`/get`, `/search`) | `providers/lyrics.ts` | Unofficial public API; rate-limit policy may change. |
+| 3RD-08a | lrclib (lyrics) | `https://lrclib.net/api` (`/get`, `/search`) | `apps/crawler/src/providers/lyrics.ts` | Unofficial public API; rate-limit policy may change. |
 | 3RD-08b | Open-Meteo (weather, air quality, geocoding) | `api.open-meteo.com`, `air-quality-api.open-meteo.com`, `geocoding-api.open-meteo.com` | `providers/weather.ts` | Public API; free-tier policies may change. |
 | 3RD-08c | tracker.delivery (parcel tracking) | `https://apis.tracker.delivery` | `providers/delivery.ts` | API-key and pricing-plan contract. |
-| 3RD-08d | TV Asahi / Asahi horoscope | `tv-asahi.co.jp/goodmorning/uranai/`, `asahi.co.jp/data/ohaasa2020/horoscope.json` | `providers/ohaasa.ts` | **Scraping / unofficial JSON.** The Asahi feed comes first; TV Asahi is tried only when the feed has no broadcast for today, and it answers 406 to some networks (seen from Korea), in which case the last Asahi broadcast is served. Breaks if page structure changes; keep the parser isolated. |
-| 3RD-08e | YouTube.js | `youtubei.js` package | `providers/youtubeClient.ts`, `providers/chapters.ts`, `providers/youtubeSuggestions.ts` | The library wraps unofficial YouTube endpoints; parser/API changes require provider tests and manual chapter checks. |
+| 3RD-08d | TV Asahi / Asahi horoscope | `tv-asahi.co.jp/goodmorning/uranai/`, `asahi.co.jp/data/ohaasa2020/horoscope.json` | `apps/crawler/src/providers/ohaasa.ts` | **Scraping / unofficial JSON.** The Asahi feed comes first; TV Asahi is tried only when the feed has no broadcast for today, and it answers 406 to some networks (seen from Korea), in which case the last Asahi broadcast is served. Breaks if page structure changes; keep the parser isolated. |
+| 3RD-08e | YouTube.js | `youtubei.js` package | `apps/crawler/src/providers/youtubeClient.ts`, `apps/crawler/src/providers/chapters.ts`, `apps/crawler/src/providers/youtubeSuggestions.ts` | The library wraps unofficial YouTube endpoints; parser/API changes require provider tests and manual chapter checks. |
 | 3RD-08f | OpenAI-compatible LLM | `OPENAI_COMPATIBLE_API_URL` (default `http://127.0.0.1:8080/v1`, `apps/data-api/src/config/env.ts`) | Translation / AI batch providers, including `providers/translate.ts` | Assumes self-hosting; model and key are configured via environment variables. |
 | 3RD-08g | Lavalink REST (search proxy) | `GET {LAVALINK_REST_URL}/v4/loadtracks` | `providers/lavalinkSearch.ts` | Depends on 3RD-03. Sends the node password verbatim in `Authorization`. |
 | 3RD-08h | Deezer (ISRC lookup) | `https://api.deezer.com` | `packages/isrc/src/providers/deezer.ts`, run by `apps/data-api/src/services/isrcEnricher.ts` | Public, keyless API. The enricher is rate-limited (`packages/isrc/src/rateLimit.ts`) and runs every 10 minutes. |
@@ -172,8 +172,8 @@ Most providers are called from `apps/data-api/src/providers/*`; the ISRC lookups
 | 3RD-08k | Siru TTS Router v3 (sibling side server) | `SIRU_TTS_URL`: `POST /tts/prepare`, `GET /v1/voices`, `DELETE /v1/voices/{id}` (erases recordings left from the removed voice cloning), Voice Lab `/v1/lab/*` | `apps/bot/src/features/tts/`, voice catalog via data-api `routes/tts.ts` | TTS is off without the URL. No auth: internal network only. Lavalink fetches `/tts/stream/{token}` itself, so the router's `public_base_url` must be reachable from Lavalink and `lavalink.server.sources.http` must be on. Stream URLs are bearer tokens and are redacted from logs (`apps/bot/src/lib/ttsStreamUrl.ts`). |
 | 3RD-08l | siru_moji (sibling side server) | `SIRU_MOJI_URL`, key `SIRU_MOJI_AUTH_KEY ?? AUTH_KEY` | `apps/bot/src/features/emoji-maker/application/mojiClient.ts` | `/이모지만들기` is off without the URL. |
 | 3RD-08m | Web search for AI tools | SearXNG at `SEARXNG_BASE_URL` (toggle `ENABLE_SEARXNG`), fallback `lite.duckduckgo.com` | `apps/bot/src/features/ai-chat/application/aiTools/searchEngine.ts` | The DuckDuckGo fallback scrapes HTML and can break without notice. |
-| 3RD-08n | Netease Cloud Music (synced lyrics) | `music.163.com/api/cloudsearch/pc`, `music.163.com/api/song/lyric` | `providers/neteaseLyrics.ts` | Unofficial public API; response shape and rate-limit policy may change. |
-| 3RD-08o | Lrcmux (synced lyrics aggregate) | `api.lrcmux.dev/get` | `providers/lrcmuxLyrics.ts` | Unofficial aggregate over Musixmatch/KuGou/Deezer; source set and shape may change. |
+| 3RD-08n | Netease Cloud Music (synced lyrics) | `music.163.com/api/cloudsearch/pc`, `music.163.com/api/song/lyric` | `apps/crawler/src/providers/neteaseLyrics.ts` | Unofficial public API; response shape and rate-limit policy may change. |
+| 3RD-08o | Lrcmux (synced lyrics aggregate) | `api.lrcmux.dev/get` | `apps/crawler/src/providers/lrcmuxLyrics.ts` | Unofficial aggregate over Musixmatch/KuGou/Deezer; source set and shape may change. |
 
 Authentication conventions (raw HTTP `Authorization` header and Redis hub channels) are documented in [Shared Contracts, Section 5 of `architecture.md`](./architecture.md#5-shared-contracts).
 
@@ -202,7 +202,7 @@ Authentication conventions (raw HTTP `Authorization` header and Redis hub channe
 
 ### D. When an External Service (3RD-08) Breaks
 
-1. Keep contract-specific code isolated under `providers/*`; do not leak provider-specific parsers or clients throughout the application.
+1. Keep contract-specific code isolated under each app's `providers/*`; do not leak provider-specific parsers or clients throughout the application.
 2. When modifying scraping targets (TV Asahi, YouTube internal APIs), preserve fallback paths. If no fallback is possible, return an explicit error state rather than disguising failure as empty data.
 
 ---

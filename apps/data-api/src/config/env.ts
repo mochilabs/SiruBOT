@@ -34,11 +34,8 @@ const envSchema = z
 		NOTIFIER_AUTH_KEY: z.string().optional(),
 		STORAGE_URL: z.string().url().default('http://localhost:3003'),
 		STORAGE_AUTH_KEY: z.string().optional(),
-		OUTBOUND_PROXY_URLS: z.string().default('direct'),
-		LYRICS_LRCLIB_ENABLED: flag,
-		LYRICS_CAPTIONS_ENABLED: flag,
-		LYRICS_NETEASE_ENABLED: flag,
-		LYRICS_LRCMUX_ENABLED: flag,
+		CRAWLER_URL: z.string().url().default('http://localhost:3005'),
+		CRAWLER_AUTH_KEY: z.string().optional(),
 		SIRU_TTS_URL: z.union([z.string().url(), z.literal('').transform(() => undefined)]).optional(),
 		DATA_RETENTION_AT: z.string().default('04:00'),
 		NOTIFIER_CARD_PROGRESS_STEP_MS: z.coerce.number().int().min(0).default(30_000),
@@ -49,7 +46,8 @@ const envSchema = z
 		...env,
 		dataApiAuthKey: authKeyChain(env.DATA_API_AUTH_KEY, env.AUTH_KEY),
 		notifierAuthKey: authKeyChain(env.NOTIFIER_AUTH_KEY, env.AUTH_KEY),
-		storageAuthKey: authKeyChain(env.STORAGE_AUTH_KEY, env.AUTH_KEY)
+		storageAuthKey: authKeyChain(env.STORAGE_AUTH_KEY, env.AUTH_KEY),
+		crawlerAuthKey: authKeyChain(env.CRAWLER_AUTH_KEY, env.AUTH_KEY)
 	}));
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chaptersQuerySchema, lyricsQuerySchema, nowPlayingCardSchema, youtubeSuggestionsQuerySchema } from './dataApiContract.ts';
+import { chaptersQuerySchema, youtubeSuggestionsQuerySchema } from './crawlerContract.ts';
+import { lyricsQuerySchema, nowPlayingCardSchema } from './dataApiContract.ts';
 
 describe('dataApiContract', () => {
 	it('accepts both clean brandLine and legacy emoji-decorated brandLine up to 300 chars', () => {

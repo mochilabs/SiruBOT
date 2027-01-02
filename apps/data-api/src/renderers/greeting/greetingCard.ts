@@ -11,7 +11,7 @@ import {
 } from '@sirubot/utils';
 import { getLogger } from '../../utils/logger.ts';
 import { decodeDataUri, type GreetingCardContext } from './memberGreetingCard.ts';
-import { createSemaphore } from '../../utils/semaphore.ts';
+import { createSemaphore } from '@sirubot/app-kit';
 import { fetchImageDataUri, renderCardAnimation, renderCardPng } from '../shared/takumiKit.tsx';
 
 const logger = getLogger('greetingCard');

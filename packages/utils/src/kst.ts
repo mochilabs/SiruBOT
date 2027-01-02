@@ -75,3 +75,10 @@ export function msUntilKst(at: Date, hour: number, minute = 0, jitterMaxMs = 0):
 	const jitter = jitterMaxMs > 0 ? Math.floor(Math.random() * jitterMaxMs) : 0;
 	return nextKstTime(at, hour, minute).getTime() - at.getTime() + jitter;
 }
+
+/** 오하아사 방송일(`YYYY/MM/DD`). 일본 시간(KST와 같아요) 07시 전에는 전날 방송이에요. */
+export function horoscopeDayKey(at: Date = new Date()): string {
+	const shifted = new Date(at.getTime() + KST_OFFSET_MS);
+	if (shifted.getUTCHours() < 7) shifted.setUTCDate(shifted.getUTCDate() - 1);
+	return shifted.toISOString().slice(0, 10).replace(/-/g, '/');
+}

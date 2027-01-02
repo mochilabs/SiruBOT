@@ -1,8 +1,7 @@
 import { breaker } from '../utils/breaker.ts';
 import { sharedCache } from '../utils/cache.ts';
-import { deduped } from '../utils/dedup.ts';
+import { deduped } from '@sirubot/app-kit';
 import { metrics } from '../utils/metrics.ts';
-import { ProxyUnavailableError } from '../utils/proxyPool.ts';
 
 export class DataApiError extends Error {
 	public constructor(
@@ -79,9 +78,6 @@ export async function serveCached<T>(options: {
 					error.retryTtlSeconds ?? negativeTtlSeconds
 				);
 				throw error;
-			}
-			if (error instanceof ProxyUnavailableError) {
-				throw new DataApiError(503, 'upstream_blocked', '외부 서비스 요청 제한. 잠시 후 다시 시도해 주세요.');
 			}
 			if (error instanceof DataApiError) throw error;
 			if (

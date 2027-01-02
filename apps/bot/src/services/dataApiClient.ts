@@ -11,8 +11,7 @@ import type {
 	StorageUploadResponse,
 	VoiceServerCardRequest,
 	WeatherCardRequest,
-	WrappedCardRequest,
-	YouTubeChapter
+	WrappedCardRequest
 } from '@sirubot/utils/dataApiContract';
 import type { DeliveryCarrier, DeliveryTrackResult } from '@sirubot/utils/delivery';
 import type { WeatherResult, WeatherScope } from '@sirubot/utils/weather';
@@ -31,8 +30,7 @@ export type {
 	ProfileCardRequest,
 	VoiceServerCardRequest,
 	WeatherCardRequest,
-	WrappedCardRequest,
-	YouTubeChapter
+	WrappedCardRequest
 };
 
 export class GatewayDomainError extends Error {
@@ -186,18 +184,6 @@ export async function searchLyricsForTrack(
 	return [data];
 }
 
-export async function fetchYouTubeChapters(videoId: string, durationMs: number, config?: DataApiConfig): Promise<YouTubeChapter[]> {
-	const roundedDuration = Math.round(durationMs);
-	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId) || roundedDuration <= 0 || roundedDuration > 12 * 3600_000) return [];
-	const data = await gatewayGet<{ chapters: YouTubeChapter[] }>(
-		`/v1/chapters?videoId=${encodeURIComponent(videoId)}&durationMs=${roundedDuration}`,
-		GATEWAY_TIMEOUT_MS,
-		config
-	);
-	if (!Array.isArray(data.chapters)) throw new Error('invalid chapters response');
-	return data.chapters;
-}
-
 export async function fetchSponsorBlockSegments(videoId: string, config?: DataApiConfig): Promise<SponsorBlockSkipSegment[]> {
 	if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return [];
 	const data = await gatewayGet<{ segments: SponsorBlockSkipSegment[] }>(
@@ -207,21 +193,6 @@ export async function fetchSponsorBlockSegments(videoId: string, config?: DataAp
 	);
 	if (!Array.isArray(data.segments)) throw new Error('invalid SponsorBlock response');
 	return data.segments;
-}
-
-export async function getSimpleYouTubeSuggestions(query: string, maxResults: number = 10, config?: DataApiConfig): Promise<string[]> {
-	const trimmed = query.trim().slice(0, 100);
-	if (trimmed.length < 2) return [];
-	try {
-		const data = await gatewayGet<{ suggestions: string[] }>(
-			`/v1/youtube/suggestions?q=${encodeURIComponent(trimmed)}`,
-			GATEWAY_TIMEOUT_MS,
-			config
-		);
-		return Array.isArray(data.suggestions) ? data.suggestions.slice(0, maxResults) : [];
-	} catch {
-		return [];
-	}
 }
 
 export async function trackDelivery(carrierHint: string, trackingNumber: string, config?: DataApiConfig): Promise<DeliveryTrackResult> {
@@ -287,9 +258,7 @@ export function createDataApiClient(deps: DataApiClientDeps) {
 		searchLyrics: (query: string) => searchLyrics(query, cfg()),
 		searchLyricsForTrack: (track: Parameters<typeof searchLyricsForTrack>[0], options?: Parameters<typeof searchLyricsForTrack>[2]) =>
 			searchLyricsForTrack(track, cfg(), options),
-		fetchYouTubeChapters: (videoId: string, durationMs: number) => fetchYouTubeChapters(videoId, durationMs, cfg()),
 		fetchSponsorBlockSegments: (videoId: string) => fetchSponsorBlockSegments(videoId, cfg()),
-		getSimpleYouTubeSuggestions: (query: string, maxResults?: number) => getSimpleYouTubeSuggestions(query, maxResults, cfg()),
 		trackDelivery: (carrierHint: string, trackingNumber: string) => trackDelivery(carrierHint, trackingNumber, cfg()),
 		searchDeliveryCarriers: (query: string) => searchDeliveryCarriers(query, cfg()),
 		fetchWeather: (location: string, scope?: WeatherScope) => fetchWeather(location, scope, cfg()),
