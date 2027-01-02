@@ -11,6 +11,7 @@ const envSchema = z
 	.object({
 		PORT: z.coerce.number().default(3005),
 		CHART_REFRESH_MINUTES: z.coerce.number().int().min(30).default(60),
+		CRAWLER_DATA_DIR: z.string().default('./data'),
 		LAVALINK_REST_URL: z.string().url().optional(),
 		LAVALINK_PASSWORD: z.string().optional(),
 		OUTBOUND_PROXY_URLS: z.string().default('direct'),

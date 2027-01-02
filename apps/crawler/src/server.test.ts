@@ -4,6 +4,7 @@ import { buildServer } from './server.ts';
 const env = {
 	PORT: 0,
 	CHART_REFRESH_MINUTES: 60,
+	CRAWLER_DATA_DIR: './data',
 	OUTBOUND_PROXY_URLS: 'direct',
 	LYRICS_LRCLIB_ENABLED: true,
 	LYRICS_CAPTIONS_ENABLED: true,
