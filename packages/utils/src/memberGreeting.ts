@@ -297,3 +297,14 @@ export function renderGreetingTemplate(
 		.replaceAll('{서버}', vars.guildName)
 		.replaceAll('{멤버수}', String(vars.memberCount));
 }
+
+const TEXT_EDGE_MARGIN = 64;
+const TEXT_MIN_WIDTH = 120;
+
+/** maxWidth가 없는 글자는 기준점에서 카드 가장자리까지 써요. 카드와 대시보드 편집기가 함께 써요. */
+export function greetingTextMaxWidth(layer: Pick<GreetingTextLayer, 'align' | 'maxWidth'>, cx: number): number {
+	if (layer.maxWidth !== undefined) return layer.maxWidth;
+	const toRight = GREETING_CARD_W - cx;
+	const available = layer.align === 'left' ? toRight : layer.align === 'right' ? cx : 2 * Math.min(cx, toRight);
+	return Math.max(TEXT_MIN_WIDTH, available - TEXT_EDGE_MARGIN);
+}

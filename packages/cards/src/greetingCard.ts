@@ -3,6 +3,7 @@ import {
 	greetingAnimationDurationMs,
 	GREETING_CARD_H,
 	GREETING_CARD_W,
+	greetingTextMaxWidth,
 	renderGreetingTemplate,
 	type GreetingAvatarLayer,
 	type GreetingImage,
@@ -18,7 +19,6 @@ import { shapeSvg } from './greetingShapes.js';
 import { CARD_FONT, h, img, round2 as round, type CardChild, type CardElement } from './kit.js';
 import { T, W } from './tokens.js';
 
-const TEXT_MARGIN = 64;
 const RING = 6;
 
 export interface GreetingCardVars {
@@ -110,16 +110,7 @@ function textBox(layer: GreetingTextLayer): {
 } {
 	const { cx, cy } = center(layer);
 	const wrap = layer.maxWidth !== undefined && (layer.overflow ?? 'wrap') === 'wrap';
-	let width: number;
-	if (layer.maxWidth !== undefined) {
-		width = layer.maxWidth;
-	} else if (layer.align === 'left') {
-		width = Math.max(120, GREETING_CARD_W - cx - TEXT_MARGIN);
-	} else if (layer.align === 'right') {
-		width = Math.max(120, cx - TEXT_MARGIN);
-	} else {
-		width = Math.max(120, 2 * Math.min(cx, GREETING_CARD_W - cx) - TEXT_MARGIN);
-	}
+	const width = greetingTextMaxWidth(layer, cx);
 	const lineHeight = layer.lineHeight ?? DEFAULT_LINE_HEIGHT;
 	const height = wrap ? Math.ceil(layer.size * lineHeight * (layer.maxLines ?? 6)) : Math.ceil(layer.size * Math.max(1.5, lineHeight));
 	const left = layer.align === 'left' ? cx : layer.align === 'center' ? cx - width / 2 : cx - width;
