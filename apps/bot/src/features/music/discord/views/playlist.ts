@@ -26,6 +26,7 @@ const DESCRIPTION_MAX_LENGTH = 200;
 export type LibraryState =
 	| { kind: 'list'; page: number }
 	| { kind: 'tracks'; playlistId: string; page: number }
+	| { kind: 'removePick'; playlistId: string; page: number }
 	| { kind: 'remove'; playlistId: string; page: number; entryId: string }
 	| { kind: 'delete'; playlistId: string; page: number };
 
@@ -33,7 +34,7 @@ export const libraryPageCount = (state: LibraryState, itemCount: number): number
 	Math.max(1, Math.ceil(itemCount / (state.kind === 'list' ? LIST_PAGE_SIZE : TRACK_PAGE_SIZE)));
 
 const label = (text: string, limit = 80) => escapeText(truncateText(text, limit));
-type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play';
+type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play' | 'removePick';
 
 export function playlistLibraryView(id: string, state: LibraryState, playlists: Playlist[], detail: Detail | null, feedback = '') {
 	const view = createContainer();
@@ -44,7 +45,11 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 			.setCustomId(libraryId.encode(action, { sessionId: id }))
 			.setLabel(text)
 			.setStyle(style);
-	const select = (action: 'open' | 'remove', placeholder: string, options: { label: string; description?: string; value: string }[]) =>
+	const select = (
+		action: 'open' | 'playTrack' | 'remove',
+		placeholder: string,
+		options: { label: string; description?: string; value: string }[]
+	) =>
 		new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
 			new StringSelectMenuBuilder()
 				.setCustomId(libraryId.encode(action, { sessionId: id }))
@@ -117,8 +122,9 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	const page = Math.min(state.page, pages - 1);
 	const start = page * TRACK_PAGE_SIZE;
 	const shown = tracks.slice(start, start + TRACK_PAGE_SIZE);
+	const removing = state.kind === 'removePick';
 	const lines = [
-		`### ${emoji('music_note')} ${label(playlist.name)}`,
+		removing ? `### ${emoji('trash')} ${label(playlist.name)}에서 뺄 곡을 골라요` : `### ${emoji('music_note')} ${label(playlist.name)}`,
 		playlist.description ? label(playlist.description, 160) : null,
 		`${tracks.length}곡${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
 		...shown.map((entry, index) => `${lineNumber(start + index + 1)} ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
@@ -128,8 +134,8 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	if (shown.length) {
 		view.addActionRowComponents(
 			select(
-				'remove',
-				'곡을 고르면 목록에서 뺄 수 있어요',
+				removing ? 'remove' : 'playTrack',
+				removing ? '뺄 곡을 골라요' : '곡을 고르면 재생해요',
 				shown.map((entry) => ({
 					label: truncateText(entry.track.title, 100),
 					description: truncateText(entry.track.artist, 100) || '아티스트 정보 없음',
@@ -138,13 +144,21 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 			)
 		);
 	}
+	if (removing) {
+		view.addActionRowComponents(buttons(button('cancel', '돌아가기')));
+		addPager(page, pages);
+		return view;
+	}
 	const actions = [
 		button('play', '대기열에 추가', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
 		button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
-		button('import', '링크로 가져오기').setEmoji(emoji('link'))
+		button('import', '링크로 가져오기').setEmoji(emoji('link')),
+		button('home', '보관함으로')
 	];
-	if (playlist.name !== FAVORITES_PLAYLIST_NAME) actions.push(button('delete', '목록 지우기', ButtonStyle.Danger));
-	view.addActionRowComponents(buttons(...actions, button('home', '보관함으로')));
+	view.addActionRowComponents(buttons(...actions));
+	const cleanup = [button('removePick', '곡 빼기').setEmoji(emoji('trash')).setDisabled(!tracks.length)];
+	if (playlist.name !== FAVORITES_PLAYLIST_NAME) cleanup.push(button('delete', '목록 지우기', ButtonStyle.Danger));
+	view.addActionRowComponents(buttons(...cleanup));
 	addPager(page, pages);
 	return view;
 }

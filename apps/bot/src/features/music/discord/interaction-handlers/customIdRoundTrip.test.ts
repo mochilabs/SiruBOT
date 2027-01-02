@@ -322,6 +322,7 @@ describe('audio custom id round trips', () => {
 		for (const [state, withDetail] of [
 			[{ kind: 'list', page: 0 }, false],
 			[{ kind: 'tracks', playlistId: 'p1', page: 0 }, true],
+			[{ kind: 'removePick', playlistId: 'p1', page: 0 }, true],
 			[{ kind: 'remove', playlistId: 'p1', page: 0, entryId: 'e1' }, true],
 			[{ kind: 'delete', playlistId: 'p1', page: 0 }, true]
 		] as const) {

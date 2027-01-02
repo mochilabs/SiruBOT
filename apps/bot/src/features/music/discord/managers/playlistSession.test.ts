@@ -10,6 +10,9 @@ vi.mock('../../../../lib/componentSession.ts', () => ({
 	createComponentSession: (_message: unknown, options: { onCollect: unknown }) => (session.onCollect = options.onCollect)
 }));
 
+const { requestPlay } = vi.hoisted(() => ({ requestPlay: vi.fn() }));
+vi.mock('../utils/playRequest.ts', () => ({ requestPlay }));
+
 import { libraryId } from '../customIds.ts';
 import { playlistErrorMessage } from '../utils/playlistError.ts';
 import { openPlaylistPanel } from './playlistSession.ts';
@@ -129,5 +132,66 @@ describe('링크로 가져오기', () => {
 		expect(followUp).toHaveBeenCalledOnce();
 		expect(shown(followUp)).toContain('3곡을 담았어요');
 		expect(shown(editReply)).not.toContain('가져오지 못했어요');
+	});
+});
+
+describe('목록에서 곡 고르기', () => {
+	const editReply = vi.fn(async (_payload: unknown) => ({}));
+	const removeEntryById = vi.fn(async () => true);
+	const last = () => JSON.stringify(editReply.mock.calls.at(-1)![0]);
+	const idOf = (action: string) =>
+		[...last().matchAll(/"custom_id":"([^"]+)"/g)].map((m) => m[1]!).find((id) => libraryId.decode(id)?.action === action)!;
+	const collect = async (action: string, values?: string[]) => {
+		const component = {
+			customId: idOf(action),
+			values,
+			deferred: true,
+			inCachedGuild: () => true,
+			isButton: () => !values,
+			isStringSelectMenu: () => Boolean(values),
+			deferUpdate: vi.fn(),
+			deleteReply: vi.fn(async () => undefined)
+		};
+		await (session.onCollect as OnCollect)(component, { settled: false });
+		return component;
+	};
+
+	beforeEach(async () => {
+		const playlist = { id: 'p1', name: '출근길', description: null, _count: { tracks: 1 } };
+		const tracks = [{ id: 'e1', track: { title: '곡', artist: '가수', url: 'https://youtu.be/a' } }];
+		Object.assign(container, {
+			playlistService: {
+				getOrCreateFavoritesPlaylist: vi.fn(),
+				getUserPlaylists: vi.fn(async () => [playlist]),
+				getPlaylistById: vi.fn(async () => playlist),
+				getPlaylistTracks: vi.fn(async () => ({ playlist, tracks })),
+				removeEntryById
+			}
+		});
+		await openPlaylistPanel({ user: { id: 'u1' }, guildId: 'g1', editReply } as never);
+		await collect('open', ['p1']);
+	});
+
+	it('고른 곡을 재생하고 목록에서 빼지 않아요', async () => {
+		const component = await collect('playTrack', ['e1']);
+		expect(requestPlay).toHaveBeenCalledExactlyOnceWith(component, { query: 'https://youtu.be/a' });
+		expect(removeEntryById).not.toHaveBeenCalled();
+		expect(idOf('playTrack')).toBeDefined();
+	});
+
+	it('재생하지 못하면 기다리는 답장을 지우고 이유를 보여줘요', async () => {
+		requestPlay.mockRejectedValueOnce(new AppError('forbidden', '음성 채널에 먼저 들어가 주세요.'));
+		const component = await collect('playTrack', ['e1']);
+		expect(component.deleteReply).toHaveBeenCalledOnce();
+		expect(last()).toContain('음성 채널에 먼저 들어가 주세요.');
+	});
+
+	it('곡 빼기를 누르고 고르면 확인한 뒤에 빼요', async () => {
+		await collect('removePick');
+		await collect('remove', ['e1']);
+		expect(removeEntryById).not.toHaveBeenCalled();
+		await collect('confirm');
+		expect(removeEntryById).toHaveBeenCalledExactlyOnceWith('u1', 'p1', 'e1');
+		expect(requestPlay).not.toHaveBeenCalled();
 	});
 });

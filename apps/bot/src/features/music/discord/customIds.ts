@@ -151,6 +151,8 @@ export const libraryId = defineCustomId({
 		import: { sessionId: field.token({ maxLength: 36 }) },
 		home: { sessionId: field.token({ maxLength: 36 }) },
 		open: { sessionId: field.token({ maxLength: 36 }) },
+		playTrack: { sessionId: field.token({ maxLength: 36 }) },
+		removePick: { sessionId: field.token({ maxLength: 36 }) },
 		remove: { sessionId: field.token({ maxLength: 36 }) },
 		delete: { sessionId: field.token({ maxLength: 36 }) },
 		cancel: { sessionId: field.token({ maxLength: 36 }) },
