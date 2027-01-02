@@ -6,16 +6,15 @@ import type { PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 import { Play, Trophy } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
-import { SegmentedControl } from "@/components/primitives/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { playerErrorMessage } from "@/lib/player-error";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
+import { cn } from "@/lib/utils";
 
-const COUNT_OPTIONS = (["10", "30", "50", "100"] as const).map((value) => ({ value, label: `${value}위` }));
-type Count = (typeof COUNT_OPTIONS)[number]["value"];
+const COUNTS = [10, 30, 50, 100] as const;
 
 const chartFetcher = createApiFetcher<MusicChart>("차트를 불러오지 못했어요.");
 const updatedAt = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
@@ -37,15 +36,15 @@ async function requestPlayChart(guildId: string, chartId: MusicChartId, count: n
 export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay: boolean }) {
 	const toast = useToast();
 	const [chartId, setChartId] = useState<MusicChartId>("melon");
-	const [count, setCount] = useState<Count>("10");
+	const [count, setCount] = useState<(typeof COUNTS)[number]>(10);
 	const [pending, setPending] = useState(false);
 	const { data: chart, error, isLoading, mutate } = useGuildResource<MusicChart>(guildId, `/player/charts/${chartId}`, { fetcher: chartFetcher });
-	const entries = chart?.entries.slice(0, Number(count)) ?? [];
+	const entries = chart?.entries.slice(0, count) ?? [];
 
 	const play = async () => {
 		if (pending) return;
 		setPending(true);
-		const result = await requestPlayChart(guildId, chartId, Number(count));
+		const result = await requestPlayChart(guildId, chartId, count);
 		setPending(false);
 		if (!result.ok) {
 			toast.error(playerErrorMessage(result.error, "차트를 재생하지 못했어요."));
@@ -58,7 +57,7 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 	return (
 		<div className="flex flex-col gap-3">
 			<Select value={chartId} onValueChange={(value) => value && setChartId(value as MusicChartId)}>
-				<SelectTrigger className="w-full data-[size=default]:h-10 pointer-coarse:data-[size=default]:h-12" aria-label="차트">
+				<SelectTrigger className="w-full data-[size=default]:h-10 pointer-coarse:data-[size=default]:h-11" aria-label="차트">
 					<SelectValue>{(value) => MUSIC_CHARTS[value as MusicChartId].label}</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
@@ -69,13 +68,27 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 					))}
 				</SelectContent>
 			</Select>
-			{/* One track holds both, so the picked rank and the play button are the same size. */}
-			<div className="grid grid-cols-5 items-center rounded-control bg-surface-2 pr-0.5">
-				<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="col-span-4 h-10 min-w-0 pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
+			<div className="flex items-center gap-3">
+				<div role="group" aria-label="몇 위까지 재생할까요" className="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
+					{COUNTS.map((value) => (
+						<button
+							key={value}
+							type="button"
+							aria-pressed={value === count}
+							onClick={() => setCount(value)}
+							className={cn(
+								"h-10 cursor-pointer rounded-control text-sm tabular-nums transition-control active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:h-11",
+								value === count ? "bg-accent font-semibold text-accent-foreground" : "bg-surface-2 font-medium text-muted-foreground hover:bg-surface-3",
+							)}
+						>
+							{value}위
+						</button>
+					))}
+				</div>
 				<Button
 					variant="primary"
-					className="h-9 min-w-0 gap-1 px-1 text-xs pointer-coarse:h-11"
-					icon={<Play size={12} aria-hidden />}
+					className="h-10 shrink-0 px-4 pointer-coarse:h-11"
+					icon={<Play size={14} aria-hidden />}
 					loading={pending}
 					disabled={!canPlay || pending || entries.length === 0}
 					onClick={() => void play()}
