@@ -11,6 +11,7 @@ import { registerLyricsRoutes } from './routes/lyrics.ts';
 import { registerOhaasaRoutes } from './routes/ohaasa.ts';
 import { registerStatusRoute } from './routes/status.ts';
 import { registerYoutubeRoutes } from './routes/youtube.ts';
+import { createChartDb } from './services/chartDb.ts';
 import { ChartStore } from './services/chartStore.ts';
 import { createApple } from './sources/apple.ts';
 import { createGenie } from './sources/genie.ts';
@@ -35,13 +36,19 @@ export async function buildServer(env: Env) {
 	registerAppErrorHandler(fastify, { logger: getLogger('server'), onServerError: captureSentryException });
 	await installAuth(env.crawlerAuthKey)(fastify);
 
+	const chartDb = env.DATABASE_URL ? createChartDb(env.DATABASE_URL) : null;
+	if (!chartDb) getLogger('charts').warn('DATABASE_URL이 없어서 차트를 저장하지 않아요.');
 	const charts = new ChartStore({
 		sources: [melon, createGenie(), createApple('apple-kr'), createApple('apple-jp'), createApple('apple-us'), createApple('apple-gb')],
 		fetchHtml,
 		logger: getLogger('charts'),
-		refreshMs: env.CHART_REFRESH_MINUTES * 60_000
+		refreshMs: env.CHART_REFRESH_MINUTES * 60_000,
+		db: chartDb
 	});
-	fastify.addHook('onClose', async () => charts.stop());
+	fastify.addHook('onClose', async () => {
+		charts.stop();
+		await chartDb?.close();
+	});
 
 	registerHealthRoute(fastify);
 	registerStatusRoute(fastify);
