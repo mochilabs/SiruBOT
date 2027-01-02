@@ -182,7 +182,12 @@ export const addedTrackId = defineCustomId({
 export const chartId = defineCustomId({
 	namespace: 'chart',
 	version: 2,
-	actions: { pick: {}, play: { chart: field.oneOf(MUSIC_CHART_IDS), count: field.uint({ maxDigits: 3 }) } }
+	actions: {
+		pick: {},
+		page: { chart: field.oneOf(MUSIC_CHART_IDS), page: field.uint({ maxDigits: 3 }) },
+		song: { chart: field.oneOf(MUSIC_CHART_IDS) },
+		play: { chart: field.oneOf(MUSIC_CHART_IDS), count: field.uint({ maxDigits: 3 }) }
+	}
 });
 
 export const voteSkipId = defineCustomId({
