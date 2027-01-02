@@ -5,12 +5,8 @@ import { z } from 'zod';
 export const FILTER_TOGGLES = [
 	{ name: 'nightcore', label: '나이트코어', description: '빠른 속도, 높은 음정' },
 	{ name: 'vaporwave', label: '베이퍼웨이브', description: '느린 속도, 낮은 음정' },
-	{ name: '8d', label: '8D', description: '입체감 있는 사운드' },
 	{ name: 'karaoke', label: '노래방', description: '보컬 제거' }
 ] as const;
-
-/** 8D is offered on the dashboard only. */
-export const BOT_FILTER_TOGGLES = FILTER_TOGGLES.filter((toggle) => toggle.name !== '8d');
 
 export type FilterToggle = (typeof FILTER_TOGGLES)[number]['name'];
 
@@ -152,7 +148,7 @@ export const SPATIAL_LEVELS = [
 export const SPATIAL_LEVEL_IDS = SPATIAL_LEVELS.map((level) => level.id);
 export type SpatialLevelId = (typeof SPATIAL_LEVELS)[number]['id'];
 
-const spatialAudioSchema = z.object({
+export const spatialAudioSchema = z.object({
 	enabled: z.boolean(),
 	sound: z.enum(SPATIAL_SOUND_IDS),
 	level: z.enum(SPATIAL_LEVEL_IDS)
@@ -161,6 +157,12 @@ const spatialAudioSchema = z.object({
 export type SpatialAudioState = z.infer<typeof spatialAudioSchema>;
 
 export const DEFAULT_SPATIAL_AUDIO: SpatialAudioState = { enabled: false, sound: 'natural', level: 'normal' };
+
+/** What a client may change. An empty change is refused. */
+export const spatialAudioChangeSchema = spatialAudioSchema
+	.partial()
+	.strict()
+	.refine((change) => Object.values(change).some((value) => value !== undefined), { message: '바꿀 공간 음향 값을 지정해 주세요.' });
 
 export function parseSpatialAudio(value: unknown): SpatialAudioState | undefined {
 	return spatialAudioSchema.safeParse(value).data;

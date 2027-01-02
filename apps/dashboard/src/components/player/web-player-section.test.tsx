@@ -77,7 +77,7 @@ describe("add track sheet", () => {
 
   it("has no card and keeps playlists in the same sheet", async () => {
     await openSheet();
-    await click("내 플레이리스트");
+    await click("내 목록");
     await click("곡 선택");
     expect(document.body.querySelectorAll('[data-slot="sheet-content"]')).toHaveLength(1);
     expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
@@ -90,18 +90,18 @@ describe("add track sheet", () => {
     await openSheet();
     expect(sheet().textContent).toContain("음성 채널에 들어");
     expect((button("인기 곡 다시 재생") as HTMLButtonElement).disabled).toBe(true);
-    await click("내 플레이리스트");
+    await click("내 목록");
     expect((button("전체 재생") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps the picked songs across going back and switching tabs", async () => {
     await openSheet();
-    await click("내 플레이리스트");
+    await click("내 목록");
     await click("곡 선택");
     await click("모두 선택");
     await click("플레이리스트 목록으로");
-    await click("많이 듣는 곡");
-    await click("내 플레이리스트");
+    await click("서버 인기");
+    await click("내 목록");
     await click("곡 선택");
     expect(sheet().textContent).toContain("선택한 1곡 재생");
   });

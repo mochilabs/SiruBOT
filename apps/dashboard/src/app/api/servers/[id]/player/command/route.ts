@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { spatialAudioChangeSchema } from "@sirubot/utils/audioFilters";
 import {
   PLAYER_WEB_SEEK_MAX_MS,
   playerWebControlActionSchema,
@@ -22,6 +23,7 @@ const commandSchema = z
     toggles: z.array(z.string()).max(10).optional(),
     bands: z.array(z.number().finite()).length(10).optional(),
     presetId: z.string().trim().min(1).max(64).optional(),
+    spatial: spatialAudioChangeSchema.optional(),
   })
   .superRefine((body, ctx) => {
     if (body.action === "volume" && typeof body.value !== "number") {
@@ -70,6 +72,12 @@ const commandSchema = z
         message: "이퀄라이저 10개 대역 값을 모두 입력해 주세요.",
       });
     }
+    if (body.action === "filter-spatial" && !body.spatial) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "바꿀 공간 음향 값을 지정해 주세요.",
+      });
+    }
     if (
       body.action === "filter-preset-builtin" &&
       (typeof body.presetId !== "string" ||
@@ -110,6 +118,7 @@ export const POST = createGuildApiHandler({
       toggles: data.toggles,
       bands: data.bands,
       presetId: data.presetId,
+      spatial: data.spatial,
     });
     if (!result.ok) {
       return NextResponse.json(

@@ -1,4 +1,5 @@
-import type { UserEqPreset } from "@sirubot/utils/audioFilters";
+import type { SpatialAudioState, UserEqPreset } from "@sirubot/utils/audioFilters";
+import type { MusicChartId } from "@sirubot/utils/charts";
 import type { PlayerWebControlAction, PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
 import { forwardDataApiDelete, forwardDataApiGet, forwardDataApiPost } from "./client";
@@ -77,6 +78,15 @@ export function requestPlayerPlayPlaylist(
   );
 }
 
+export function requestPlayerPlayChart(
+  guildId: string,
+  userId: string,
+  chartId: MusicChartId,
+  count: number,
+): Promise<PlayerWebApiResult> {
+  return requestPlayerWeb("/v1/internal/player/play-chart", { guildId, userId, chartId, count }, { timeoutMs: 25_000 });
+}
+
 export interface PlayerControlParams {
   value?: number;
   index?: number;
@@ -88,6 +98,7 @@ export interface PlayerControlParams {
   toggles?: string[];
   bands?: number[];
   presetId?: string;
+  spatial?: Partial<SpatialAudioState>;
 }
 
 export function requestPlayerControl(
@@ -112,6 +123,7 @@ export function requestPlayerControl(
     ...(extra.toggles !== undefined ? { toggles: extra.toggles } : {}),
     ...(extra.bands !== undefined ? { bands: extra.bands } : {}),
     ...(extra.presetId !== undefined ? { presetId: extra.presetId } : {}),
+    ...(extra.spatial !== undefined ? { spatial: extra.spatial } : {}),
   });
 }
 

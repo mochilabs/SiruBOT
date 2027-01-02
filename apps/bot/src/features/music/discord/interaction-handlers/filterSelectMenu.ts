@@ -44,7 +44,7 @@ export default class FilterInteractionHandler extends InteractionHandler {
 		const { filters } = this.container;
 		const state =
 			action === 'select'
-				? await filters.setMenuToggles(actor, interaction.values)
+				? await filters.setToggles(actor, interaction.values)
 				: isUserPreset
 					? await filters.applyUserEqPreset(actor, value)
 					: await filters.applyBuiltinEqPreset(actor, value);
