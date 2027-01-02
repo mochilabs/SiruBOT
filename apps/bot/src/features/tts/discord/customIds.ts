@@ -14,7 +14,7 @@ export const ttsId = defineCustomId({
 		reset: { lang },
 		lang: { lang },
 		voice: { lang },
-		channel: { lang },
+		channel: { lang, side: field.oneOf(['left', 'both', 'right'] as const) },
 		dictionary: {},
 		home: {},
 		server: {},

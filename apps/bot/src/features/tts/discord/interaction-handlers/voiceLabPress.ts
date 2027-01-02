@@ -1,6 +1,6 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import type { ButtonInteraction, StringSelectMenuInteraction } from 'discord.js';
+import type { ButtonInteraction, MenuActionItemInteraction, StringSelectMenuInteraction } from 'discord.js';
 import { voiceLabId } from '../customIds.ts';
 import {
 	askLabName,
@@ -25,7 +25,7 @@ const isPress = (id: ParsedId): id is PressId => id.action !== 'form' && id.acti
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
 export class VoiceLabPressHandler extends InteractionHandler {
-	public override parse(interaction: ButtonInteraction | StringSelectMenuInteraction) {
+	public override parse(interaction: ButtonInteraction | MenuActionItemInteraction | StringSelectMenuInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const id = voiceLabId.decode(interaction.customId);
 		return id && isPress(id) ? this.some(id) : this.none();

@@ -1,5 +1,6 @@
 import { emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ContainerBuilder } from 'discord.js';
+import { listRow, pageText } from '../../lib/listRow.ts';
 import { notice } from '../../lib/notice.ts';
 import type { StoreReloadResult } from '../../lib/reloadStores.ts';
 import { truncateText } from '../../lib/text.ts';
@@ -54,17 +55,6 @@ function pageOf<T>(items: readonly T[], page: number, size: number) {
 	const last = lastPageOf(items.length, size);
 	const current = Math.min(page, last);
 	return { current, last, shown: items.slice(current * size, (current + 1) * size) };
-}
-
-function pageButtons(current: number, last: number): ButtonBuilder[] {
-	if (last === 0) return [];
-	const turn = (page: number, icon: AppEmojiFallbackKey, disabled: boolean) =>
-		new ButtonBuilder()
-			.setCustomId(developerId.encode('emojiList', { page }))
-			.setEmoji(emoji(icon))
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(disabled);
-	return [turn(Math.max(0, current - 1), 'page_prev', current === 0), turn(Math.min(last, current + 1), 'page_next', current === last)];
 }
 
 function nodeLines({ id, address, connected, stats }: DeveloperNode): string[] {
@@ -154,10 +144,15 @@ export function appEmojiListView(emojis: readonly { id: string; name: string }[]
 	const lines = [
 		`### ${emoji('smile')} 앱 이모지 ${emojis.length}개`,
 		...shown.map(({ id, name }) => `<:${name}:${id}> ${name} \`${id}\``),
-		last > 0 ? `-# ${current + 1}/${last + 1}쪽` : null
+		last > 0 ? `-# ${pageText(current + 1, last + 1)}` : null
 	];
 	return notice(lines.filter((line) => line !== null).join('\n')).addActionRowComponents(
-		row(...pageButtons(current, last), button(developerId.encode('emojis'), '앱 이모지로'), backButton())
+		listRow({
+			page: current + 1,
+			pages: last + 1,
+			turnId: (target) => developerId.encode('emojiList', { page: Math.max(0, target - 1) }),
+			actions: [button(developerId.encode('emojis'), '앱 이모지로'), backButton()]
+		})
 	);
 }
 

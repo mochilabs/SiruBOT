@@ -19,6 +19,7 @@ import {
 	ButtonStyle,
 	ChannelSelectMenuBuilder,
 	ChannelType,
+	ColorPickerBuilder,
 	LabelBuilder,
 	ModalBuilder,
 	RoleSelectMenuBuilder,
@@ -27,8 +28,10 @@ import {
 	TextDisplayBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
+import { overflowMenu } from '../../../../lib/overflowMenu.ts';
 import { dashboardButton } from '../../../../lib/dashboardLink.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
@@ -52,9 +55,13 @@ export interface SecuritySettingsProps {
 	turnstileMissing?: boolean;
 }
 
+const hexToNumber = (hex: string) => Number.parseInt(hex.slice(1), 16);
 const text = (content: string) => new TextDisplayBuilder().setContent(content);
 const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
-const row = (...buttons: Array<ButtonBuilder | null>) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.filter((item) => item !== null));
+const row = (...buttons: Array<ButtonBuilder | OverflowMenuBuilder | null>) =>
+	new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(buttons.filter((item) => item !== null));
+const offMenu = (page: SecurityPage, label: string) =>
+	overflowMenu({ items: [{ label, icon: emoji('stop'), danger: true, to: { customId: securitySettingsId.encode('page', { page }) } }] });
 const pageButton = (page: SecurityPage, label: string, style?: ButtonStyle) => button(securitySettingsId.encode('page', { page }), label, style);
 const backButton = () => pageButton('home', '보안으로');
 
@@ -174,7 +181,7 @@ function gateView(props: SecuritySettingsProps): ContainerBuilder {
 				button(securitySettingsId.encode('gateRepost'), '안내 다시 올리기'),
 				dashboardButton(guildId, 'security', '웹 페이지 꾸미기'),
 				backButton(),
-				pageButton('gateOff', '인증 끄기', ButtonStyle.Danger)
+				offMenu('gateOff', '인증 끄기')
 			)
 		);
 }
@@ -245,11 +252,7 @@ function trapView(props: SecuritySettingsProps): ContainerBuilder {
 		.addActionRowComponents(select(securitySettingsId.encode('trapAction'), TRAP_ACTION_OPTIONS, settings.trapAction))
 		.addTextDisplayComponents(text('-# 어느 쪽이든 최근 1시간 동안 쓴 글을 모든 채널에서 지워요'))
 		.addActionRowComponents(
-			row(
-				button(securitySettingsId.encode('trapRepost'), '경고 다시 올리기'),
-				backButton(),
-				pageButton('trapOff', '허니팟 끄기', ButtonStyle.Danger)
-			)
+			row(button(securitySettingsId.encode('trapRepost'), '경고 다시 올리기'), backButton(), offMenu('trapOff', '허니팟 끄기'))
 		);
 }
 
@@ -325,6 +328,8 @@ export function botPermissionView(status: SecurityStatus): ContainerBuilder {
 export function messageModal(key: SecurityMessageKey, settings: SecuritySettings): ModalBuilder {
 	const custom = settings.messages[key];
 	const def = SECURITY_MESSAGES[key];
+	const color = new ColorPickerBuilder().setCustomId(MESSAGE_FIELDS.color).setRequired(false);
+	if (custom?.accentColor) color.setDefaultColor(hexToNumber(custom.accentColor));
 	const modal = new ModalBuilder()
 		.setCustomId(securitySettingsId.encode('messageForm', { key }))
 		.setTitle(def.label)
@@ -339,18 +344,7 @@ export function messageModal(key: SecurityMessageKey, settings: SecuritySettings
 						.setMaxLength(SECURITY_MESSAGE_MAX_LENGTH)
 						.setValue(custom?.text ?? def.text)
 				),
-			new LabelBuilder()
-				.setLabel('색')
-				.setDescription('비우면 기본색을 써요')
-				.setTextInputComponent(
-					new TextInputBuilder()
-						.setCustomId(MESSAGE_FIELDS.color)
-						.setStyle(TextInputStyle.Short)
-						.setPlaceholder('#FF85C0')
-						.setMaxLength(7)
-						.setRequired(false)
-						.setValue(custom?.accentColor ?? '')
-				)
+			new LabelBuilder().setLabel('색').setDescription('비우면 기본색을 써요').setColorPickerComponent(color)
 		);
 	if (!def.button) return modal;
 	return modal.addLabelComponents(

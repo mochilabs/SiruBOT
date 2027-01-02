@@ -3,6 +3,7 @@ import { emoji } from '@sirubot/utils';
 import type { ModalSubmitInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { josa } from '../../../../lib/josa.ts';
+import { parsePage } from '../../../../lib/pageJump.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { actorFromMember } from '../../application/actor.ts';
 import { assertSafeMusicQuery } from '../../application/queryGuard.ts';
@@ -13,7 +14,7 @@ import { assertMusicChannel, ensurePlayable } from '../utils/playGate.ts';
 import { requestPlay } from '../utils/playRequest.ts';
 import { moveQueuedTrack, redrawQueue } from '../utils/queueActions.ts';
 import { decodeQueueFormId, queueViewId, type QueueFormView } from '../utils/queueViewId.ts';
-import { queuePageOf } from '../views/queue.ts';
+import { queuePageOf, queuePages } from '../views/queue.ts';
 import { SONG_QUERY_FIELD } from '../views/search.ts';
 
 export default class QueueFormsHandler extends InteractionHandler {
@@ -29,7 +30,15 @@ export default class QueueFormsHandler extends InteractionHandler {
 
 	public async run(interaction: ModalSubmitInteraction<'cached'>, view: QueueFormView) {
 		if (view.action === 'addForm') await this.add(interaction);
+		else if (view.action === 'pageForm') await this.turnPage(interaction);
 		else await this.move(interaction, view.token);
+	}
+
+	private async turnPage(interaction: ModalSubmitInteraction<'cached'>) {
+		const player = this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined;
+		const page = parsePage(interaction.fields.getTextInputValue(queueViewId.encode('pageNumber')), queuePages(player));
+		await interaction.deferUpdate();
+		await redrawQueue(interaction, player, { page });
 	}
 
 	private async add(interaction: ModalSubmitInteraction<'cached'>) {

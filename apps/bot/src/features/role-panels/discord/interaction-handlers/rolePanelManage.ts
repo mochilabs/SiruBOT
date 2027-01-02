@@ -4,6 +4,7 @@ import { emoji } from '@sirubot/utils';
 import {
 	MessageFlags,
 	type ButtonInteraction,
+	type MenuActionItemInteraction,
 	type ChannelSelectMenuInteraction,
 	type ContainerBuilder,
 	type StringSelectMenuInteraction
@@ -17,12 +18,16 @@ import { settingsPageOf } from '../../../music/index.ts';
 import { rolePanelManageId } from '../customIds.ts';
 import { rolePanelDetailView, rolePanelListView, type ManagedPanel } from '../views/rolePanelManage.ts';
 
-type ManageInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ChannelSelectMenuInteraction<'cached'>;
+type ManageInteraction =
+	| ButtonInteraction<'cached'>
+	| MenuActionItemInteraction<'cached'>
+	| StringSelectMenuInteraction<'cached'>
+	| ChannelSelectMenuInteraction<'cached'>;
 type ParsedId = NonNullable<ReturnType<typeof rolePanelManageId.decode>>;
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
 export class RolePanelManageHandler extends InteractionHandler {
-	public override parse(interaction: ButtonInteraction | StringSelectMenuInteraction | ChannelSelectMenuInteraction) {
+	public override parse(interaction: ButtonInteraction | MenuActionItemInteraction | StringSelectMenuInteraction | ChannelSelectMenuInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		if (interaction.isStringSelectMenu() && settingsPageOf(interaction.customId, interaction.values) === 'rolePanels') {
 			return this.some<ParsedId>({ action: 'list' });

@@ -4,6 +4,7 @@ import type { SecurityMessageKey, SecuritySettings } from '@sirubot/utils/securi
 import {
 	MessageFlags,
 	type ButtonInteraction,
+	type MenuActionItemInteraction,
 	type ChannelSelectMenuInteraction,
 	type ContainerBuilder,
 	type ModalSubmitInteraction,
@@ -21,6 +22,7 @@ import { botPermissionView, securitySettingsView } from './views/securitySetting
 
 type ScreenInteraction =
 	| ButtonInteraction<'cached'>
+	| MenuActionItemInteraction<'cached'>
 	| ChannelSelectMenuInteraction<'cached'>
 	| RoleSelectMenuInteraction<'cached'>
 	| StringSelectMenuInteraction<'cached'>

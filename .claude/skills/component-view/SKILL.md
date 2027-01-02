@@ -1,6 +1,6 @@
 ---
 name: component-view
-description: Create or modify SiruBOT Components V2 views (playback notification, controller, queue, settings, error) including layout, buttons/selects, and Korean copy.
+description: Create or modify SiruBOT Components V2 views (playback notification, controller, queue, settings, error): helpers, custom IDs, sessions, settings actions and Korean copy.
 ---
 
 # Component Views (Discord Components V2)
@@ -8,7 +8,7 @@ description: Create or modify SiruBOT Components V2 views (playback notification
 Views live as functions in `apps/bot/src/discord/views/`, or in `apps/bot/src/features/<name>/discord/views/` for feature folders. New views use Components V2, not legacy embeds (`EmbedBuilder`).
 
 1. Start with helpers from `@sirubot/utils`: `createContainer()` (auto DEFAULT_COLOR accent), then `addSeparator(container)` and `createThumbnail(url)` — prefer these over `new`. Thumbnail+text combo: follow the `addTextWithThumbnail` pattern from `features/music/discord/views/play.ts` (SectionBuilder + setThumbnailAccessory; TextDisplay alone if no URL).
-2. Assembly order: TextDisplay/Section → ActionRow (buttons/selects) → Separator → footer. Put buttons/selects inside `container.addActionRowComponents()`. Always send with `flags: [MessageFlags.IsComponentsV2]` — omitting it breaks rendering; check the call site too.
+2. Row order, pagers, `⋯` menus and limits: follow the `sirubot-components` skill; read it before choosing or moving a control. Put buttons/selects inside `container.addActionRowComponents()`. Always send with `flags: [MessageFlags.IsComponentsV2]` — omitting it breaks rendering; check the call site too.
 3. customId: never concatenate strings. Declare IDs once with `defineCustomId` (`lib/customId.ts`) in the owning module (`features/music/discord/customIds.ts`, `discord/customIds.ts`, `features/<name>/discord/customIds.ts`, or `lib/` when truly shared). The format is `{namespace}:v{version}:{action}[:{field}...]`; field kinds are `snowflake`, `uint`, `token`, `oneOf` and `nullable`, so values can never contain the `:` delimiter. The view calls `encode`, the handler's `parse()` calls `decode` and returns `this.some(...)` or `this.none()` (`decode` returns `null` for another namespace, another version, or malformed input; there is no legacy-format branch). Namespaces must be unique (`lib/customId.namespaces.test.ts` fails on a missing or duplicate declaration), and the worst-case length must fit 100 characters (checked when the declaration is created). Add a round-trip test that renders the view and feeds its IDs to the handler.
 4. State: derive button disabled/emoji/labels from player state (paused, repeatMode, queue length, page bounds). Queue pagination: `QUEUE_PAGE_SIZE` (10, `views/queue.ts`) + the `clampQueuePage` helper (`utils/queueViewId.ts`, the `queue:v1` declaration; queue view state lives in customIds, not on the player). Select option labels are capped at 100 chars — truncate via `formatTrack(..., { titleLength: { maxLength: 80 } })`.
 5. Text: Korean; keep existing tone (`-#` subtext, `###` headings, app emoji through `emoji(name)`). Reuse `formatTrack` / `formatTime` / `formatTimeToKorean` / `emojiProgressBar` / `volumeToEmoji` — don't create new formatters. One-line errors: `errorView(message)`.

@@ -1,7 +1,13 @@
-import type { ButtonInteraction, ModalSubmitInteraction, RepliableInteraction, StringSelectMenuInteraction } from 'discord.js';
+import type {
+	ButtonInteraction,
+	MenuActionItemInteraction,
+	ModalSubmitInteraction,
+	RepliableInteraction,
+	StringSelectMenuInteraction
+} from 'discord.js';
 import { singleFlightPerGuild } from './singleFlight.ts';
 
-type ScreenPress = ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
+type ScreenPress = ButtonInteraction | MenuActionItemInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
 
 /** 한 메시지를 여러 버튼이 고칠 때, 늦게 끝난 그림이 나중에 누른 화면을 덮지 않게 해요. */
 export class ScreenTurns {

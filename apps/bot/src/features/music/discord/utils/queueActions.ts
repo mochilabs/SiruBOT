@@ -1,5 +1,11 @@
 import { container } from '@sapphire/framework';
-import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import {
+	MessageFlags,
+	type ButtonInteraction,
+	type MenuActionItemInteraction,
+	type ModalSubmitInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { commandLabel } from '../../../../lib/commandMention.ts';
 import { errorView } from '../../../../lib/errorView.ts';
 import { openerOnlyMessage } from '../../../../lib/ownerOnlyFilter.ts';
@@ -9,7 +15,8 @@ import { queueMovedText, queuePageOf } from '../views/queue.ts';
 import { queueScreen } from './queueScreen.ts';
 import { resolveQueueTrack } from './queueSelection.ts';
 
-export type QueueInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
+export type QueuePress = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'>;
+export type QueueInteraction = QueuePress | StringSelectMenuInteraction<'cached'> | ModalSubmitInteraction<'cached'>;
 
 export async function replyNotQueueOwner(interaction: QueueInteraction): Promise<void> {
 	await interaction.reply({

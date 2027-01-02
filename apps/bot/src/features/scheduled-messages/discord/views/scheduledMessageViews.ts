@@ -11,7 +11,8 @@ import {
 	StringSelectMenuBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import {
@@ -22,6 +23,7 @@ import {
 	SCHEDULED_MESSAGE_REPEATS,
 	type ScheduledMessageRepeat
 } from '@sirubot/utils/scheduledMessage';
+import { overflowMenu } from '../../../../lib/overflowMenu.ts';
 import type { ConfirmOptions } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import type { ScheduledMessageEntry } from '../../application/scheduledMessageService.ts';
@@ -42,7 +44,8 @@ export interface AnnouncementDraft {
 }
 
 const button = (customId: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
-const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+const row = (...buttons: Array<ButtonBuilder | OverflowMenuBuilder>) =>
+	new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(buttons);
 const backButton = () => button(announceListId.encode('list'), '목록으로', ButtonStyle.Secondary);
 const message = (view: ContainerBuilder) => ({
 	flags: MessageFlags.IsComponentsV2 as const,
@@ -119,7 +122,21 @@ export function scheduledMessageDetailView(entry: ScheduledMessageEntry) {
 				...(entry.status === 'failed' && entry.lastError ? [`-# 이유: ${contentSnippet(entry.lastError, 200)}`] : []),
 				quote(entry.content)
 			].join('\n')
-		).addActionRowComponents(row(button(announceListId.encode('delete', { id: entry.seriesId }), '지우기', ButtonStyle.Danger), backButton()))
+		).addActionRowComponents(
+			row(
+				backButton(),
+				overflowMenu({
+					items: [
+						{
+							label: '지우기',
+							icon: emoji('trash'),
+							danger: true,
+							to: { customId: announceListId.encode('delete', { id: entry.seriesId }) }
+						}
+					]
+				})
+			)
+		)
 	);
 }
 

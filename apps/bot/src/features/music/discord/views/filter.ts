@@ -84,9 +84,9 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		.setCustomId(presetOwner && userPresets.length > 0 ? filterId.encode('userEq', { owner: presetOwner.userId }) : filterId.encode('eq'))
 		.setPlaceholder('이퀄라이저를 골라요')
 		.addOptions([
-			...BUILTIN_EQ_PRESETS.map((preset) => ({ label: preset.label, value: preset.id, default: isSelected('builtin', preset.id) })),
+			...BUILTIN_EQ_PRESETS.map((preset) => ({ label: `EQ: ${preset.label}`, value: preset.id, default: isSelected('builtin', preset.id) })),
 			...userPresets.map((preset) => ({
-				label: preset.name.slice(0, 100),
+				label: `EQ: ${preset.name}`.slice(0, 100),
 				value: preset.id,
 				emoji: emoji('headphone'),
 				default: isSelected('user', preset.id)

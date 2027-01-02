@@ -8,10 +8,12 @@ import {
 	TextDisplayBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
 import { emoji, emojiProgressBar, WARN_COLOR } from '@sirubot/utils';
 import { kstParts } from '@sirubot/utils/kst';
+import { overflowMenu } from '../../../../lib/overflowMenu.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
 import { notice } from '../../../../lib/notice.ts';
@@ -40,7 +42,7 @@ const LANGUAGES: Record<LabLanguage, { label: string; sample: string }> = {
 
 const DESCRIPTION_EXAMPLE = '새벽 라디오 진행자 같은 40대 남자, 낮고 울리는 목소리로 천천히 말해요';
 
-type Control = ButtonBuilder | StringSelectMenuBuilder;
+type Control = ButtonBuilder | StringSelectMenuBuilder | OverflowMenuBuilder;
 
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
 	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
@@ -238,12 +240,12 @@ export function labVoiceView(voice: LabVoice, used: boolean): ContainerBuilder {
 				used
 					? button(voiceLabId.encode('unuse', fields), '기본 음성으로')
 					: button(voiceLabId.encode('use', fields), '이 서버에서 쓰기', ButtonStyle.Primary),
-				button(voiceLabId.encode('listen', fields), '들어 보기')
-			],
-			[
-				button(voiceLabId.encode('rename', fields), '이름 바꾸기'),
+				button(voiceLabId.encode('listen', fields), '들어 보기'),
 				listButton(),
-				button(voiceLabId.encode('remove', fields), '지우기', ButtonStyle.Danger)
+				overflowMenu(
+					{ items: [{ label: '이름 바꾸기', icon: emoji('speech'), to: { customId: voiceLabId.encode('rename', fields) } }] },
+					{ items: [{ label: '지우기', icon: emoji('trash'), danger: true, to: { customId: voiceLabId.encode('remove', fields) } }] }
+				)
 			]
 		]
 	});

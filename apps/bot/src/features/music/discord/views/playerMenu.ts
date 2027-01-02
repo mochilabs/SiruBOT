@@ -1,3 +1,4 @@
+import { pageModal } from '../../../../lib/pageJump.ts';
 import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
 	ActionRowBuilder,
@@ -65,20 +66,20 @@ export function morePanel({ canShuffle, autoplay, repeatMode, liveLyrics }: More
 	const container = createContainer()
 		.addTextDisplayComponents((text) => text.setContent(`### ${emoji('tools')} 더 보기`))
 		.addActionRowComponents(
-			row(open('lyrics'), open('save'), open('recommend')),
-			row(open('playlist'), open('filter'), open('volume')),
-			row(open('recent'), open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
+			row(open('lyrics'), open('save'), open('filter')),
+			row(open('volume'), open('recommend'), open('recent')),
+			row(open('playlist'), open('seek'))
 		);
 	addSeparator(container);
+	const toggles = [button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))];
+	if (liveLyrics !== null) toggles.push(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes')));
 	container.addActionRowComponents(
 		row(
-			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode)),
-			button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))
-		)
+			button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle),
+			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode))
+		),
+		row(...toggles)
 	);
-	if (liveLyrics !== null) {
-		container.addActionRowComponents(row(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes'))));
-	}
 	return container;
 }
 
@@ -100,21 +101,8 @@ export function seekModal(): ModalBuilder {
 		);
 }
 
-export function queuePageModal({ page, pages }: { page: number; pages: number }): ModalBuilder {
-	return new ModalBuilder()
-		.setCustomId(controllerId.encode('queuePageForm'))
-		.setTitle('대기열 쪽 이동')
-		.addComponents(
-			inputRow(
-				new TextInputBuilder()
-					.setCustomId(controllerId.encode('queuePageNumber'))
-					.setLabel(`몇 쪽을 볼까요? (1~${pages})`)
-					.setPlaceholder(`지금 ${page}쪽`)
-					.setStyle(TextInputStyle.Short)
-					.setMaxLength(4)
-			)
-		);
-}
+export const queuePageModal = (position: { page: number; pages: number }): ModalBuilder =>
+	pageModal({ formId: controllerId.encode('queuePageForm'), fieldId: controllerId.encode('queuePageNumber'), ...position });
 
 export interface VolumeLevels {
 	music: number;

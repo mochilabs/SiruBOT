@@ -91,6 +91,12 @@ describe('링크로 가져오기', () => {
 		expect(importLink).toHaveBeenLastCalledWith({ userId: 'u1', link: LINK, playlistId: 'p1' });
 	});
 
+	it('쪽 번호를 잘못 쓰면 쓸 수 있는 번호를 알려요', async () => {
+		const { sessionId } = libraryId.decode(await open()) as { sessionId: string };
+		await collect(press(libraryId.encode('page', { sessionId })));
+		expect(shown(editReply)).toContain('쪽 번호는 **1**부터');
+	});
+
 	it('실패하면 이유를 화면에 보여줘요', async () => {
 		importLink.mockRejectedValue(new AppError('not_found', '가져올 곡을 찾지 못했어요.'));
 		await collect(press(await open()));

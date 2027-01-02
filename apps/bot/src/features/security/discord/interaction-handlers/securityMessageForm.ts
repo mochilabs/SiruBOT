@@ -2,7 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
 import { SECURITY_MESSAGES, securityMessageSchema, type SecurityMessageKey } from '@sirubot/utils/security';
-import type { ModalSubmitInteraction } from 'discord.js';
+import { ComponentType, type ModalSubmitInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
 import { MESSAGE_FIELDS, securitySettingsId } from '../customIds.ts';
@@ -18,11 +18,11 @@ export class SecurityMessageFormHandler extends InteractionHandler {
 	public override async run(interaction: ModalSubmitInteraction<'cached'>, key: SecurityMessageKey) {
 		assertCanManageGuild(interaction);
 		await interaction.deferUpdate();
-		const color = interaction.fields.getTextInputValue(MESSAGE_FIELDS.color).trim();
+		const color = interaction.fields.getField(MESSAGE_FIELDS.color, ComponentType.ColorPicker).value;
 		const parsed = securityMessageSchema.safeParse({
 			text: interaction.fields.getTextInputValue(MESSAGE_FIELDS.text),
 			buttonLabel: SECURITY_MESSAGES[key].button ? interaction.fields.getTextInputValue(MESSAGE_FIELDS.button).trim() || null : null,
-			accentColor: color ? (color.startsWith('#') ? color : `#${color}`) : null
+			accentColor: color === null ? null : `#${color.toString(16).padStart(6, '0')}`
 		});
 		await showSecurity(interaction, {
 			page: 'messages',

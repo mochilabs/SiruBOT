@@ -47,7 +47,13 @@ export function buildMusicSubNav(current: MusicSubpage): StringSelectMenuBuilder
 		.setPlaceholder('다른 음악 설정을 골라요')
 		.setMinValues(1)
 		.setMaxValues(1)
-		.addOptions(MUSIC_SUBPAGE_OPTIONS.map((option) => ({ ...option, default: option.value === current })));
+		.addOptions(
+			MUSIC_SUBPAGE_OPTIONS.map((option) => ({
+				...option,
+				label: `음악 설정: ${option.label}`,
+				default: option.value === current
+			}))
+		);
 }
 
 /** 고정 패널이 없거나 봇에서 기능을 꺼 두면 눌러도 바뀌는 게 없어서 보여주지 않아요. */
@@ -359,13 +365,13 @@ export const coreActions = {
 					.addOptions([
 						{
 							emoji: emoji('arrow_forward'),
-							label: '즉시 재생 (첫 결과 바로 재생)',
+							label: '글을 쓰면: 첫 결과 바로 재생',
 							value: 'play',
 							default: guild.panelInputMode !== 'select'
 						},
 						{
 							emoji: emoji('clipboard'),
-							label: '선택 재생 (5개 중 선택)',
+							label: '글을 쓰면: 5개 중에서 고르기',
 							value: 'select',
 							default: guild.panelInputMode === 'select'
 						}

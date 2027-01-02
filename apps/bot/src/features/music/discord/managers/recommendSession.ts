@@ -1,6 +1,6 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type MenuActionItemInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import type { Track } from 'lavalink-client';
 import { createComponentSession } from '../../../../lib/componentSession.ts';
 import { errorView } from '../../../../lib/errorView.ts';
@@ -16,7 +16,7 @@ import { recommendView } from '../views/recommend.ts';
 
 const RECOMMEND_COUNT = 5;
 
-type RecommendInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type RecommendInteraction = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
 export async function openRecommendations(interaction: RecommendInteraction, player: CustomPlayer, reference: Track): Promise<void> {
 	await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });

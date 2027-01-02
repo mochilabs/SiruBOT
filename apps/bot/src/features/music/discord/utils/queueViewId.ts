@@ -8,6 +8,9 @@ export const queueViewId = defineCustomId({
 	version: 1,
 	actions: {
 		page: owned(),
+		pageOpen: owned(),
+		pageForm: owned(),
+		pageNumber: {},
 		sel: owned(),
 		add: owned(),
 		shuffle: owned(),
@@ -27,9 +30,9 @@ export const queueViewId = defineCustomId({
 type QueueViewDecoded = NonNullable<ReturnType<typeof queueViewId.decode>>;
 type QueueViewOf<A extends QueueViewDecoded['action']> = Extract<QueueViewDecoded, { action: A }>;
 
-const BUTTON_ACTIONS = ['page', 'add', 'shuffle', 'clear', 'recommend', 'jump', 'rm', 'rmUser', 'mine'] as const;
+const BUTTON_ACTIONS = ['page', 'pageOpen', 'add', 'shuffle', 'clear', 'recommend', 'jump', 'rm', 'rmUser', 'mine'] as const;
 const SELECT_ACTIONS = ['sel', 'mv'] as const;
-const FORM_ACTIONS = ['addForm', 'moveForm'] as const;
+const FORM_ACTIONS = ['addForm', 'moveForm', 'pageForm'] as const;
 
 export type QueueButtonView = QueueViewOf<(typeof BUTTON_ACTIONS)[number]>;
 export type QueueSelectView = QueueViewOf<(typeof SELECT_ACTIONS)[number]>;

@@ -1,6 +1,13 @@
 import { container } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ContainerBuilder, type ButtonInteraction, type RepliableInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import {
+	MessageFlags,
+	type ContainerBuilder,
+	type ButtonInteraction,
+	type MenuActionItemInteraction,
+	type RepliableInteraction,
+	type StringSelectMenuInteraction
+} from 'discord.js';
 import { AppError } from '../../../lib/appError.ts';
 import { commandCode } from '../../../lib/commandMention.ts';
 import { assertCanManageGuild, canManageGuild } from '../../../lib/manageGuild.ts';
@@ -12,7 +19,7 @@ import { ttsId, type TtsServerOrigin } from './customIds.ts';
 import { normalizePanelLang, TTS_PANEL_DEFAULT_LANG, ttsPanelView, ttsServerView, type TtsAlert } from './views/ttsView.ts';
 
 export type TtsUserPresetPatch = Partial<TtsUserPreset>;
-type PanelComponent = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type PanelComponent = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
 const V2 = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { parse: [] } };
 

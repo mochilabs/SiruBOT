@@ -6,15 +6,12 @@ import {
 	ButtonStyle,
 	channelLink,
 	escapeMarkdown,
-	MenuActionItemStyle,
-	OverflowMenuBuilder,
-	parseEmoji,
 	SectionBuilder,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
 	TextDisplayBuilder,
-	type APIMessageComponentEmoji,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
 import { Track } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
@@ -31,6 +28,7 @@ import type { LyricSlot } from '../../lavalink/player/lyricCues.ts';
 import { nowPlayingTrack } from '../../lavalink/player/nowPlaying.ts';
 import { chapterPickValue, currentChapterIndex } from '../../lavalink/player/chapters.ts';
 import { webPlayerUrl } from '../../../../lib/dashboardLink.ts';
+import { overflowMenu, type MenuItem } from '../../../../lib/overflowMenu.ts';
 import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 import { fitName, fitWidth, fitWithDots, lineNumber, textWidth, truncateText } from '../../../../lib/text.ts';
 
@@ -296,45 +294,18 @@ function serverButtons(player: CustomPlayer): ButtonBuilder[] {
 	return buttons;
 }
 
-function toApiEmoji(icon: string): APIMessageComponentEmoji | undefined {
-	if (/^\d{17,19}$/.test(icon)) return { id: icon };
-	const parsed = parseEmoji(icon);
-	if (!parsed) return undefined;
-	return {
-		...(parsed.id ? { id: parsed.id } : {}),
-		...(parsed.name ? { name: parsed.name } : {}),
-		...(parsed.animated ? { animated: true } : {})
-	};
-}
-
 /** 큐 페이지 버튼이 함께 놓일 때는 서버·대시보드를 더보기(•••) 메뉴 하나로 접어요. */
 function serverOverflow(player: CustomPlayer): OverflowMenuBuilder[] {
 	const webPlayer = webPlayerUrl(player.guildId);
 	const nodeId = player.node?.id;
 	if (!nodeId && !webPlayer) return [];
-	return [
-		new OverflowMenuBuilder().addGroups((group) => {
-			if (nodeId) {
-				group.addComponents((item) => {
-					item.setStyle(MenuActionItemStyle.Default)
-						.setCustomId(controllerId.encode('voiceServer'))
-						.setLabel(`음성 서버 (${fitWidth(nodeId, TEXT_WIDTH.node)})`);
-					const icon = toApiEmoji(emoji('radio_wave'));
-					if (icon) item.setEmoji(icon);
-					return item;
-				});
-			}
-			if (webPlayer) {
-				group.addComponents((item) => {
-					item.setStyle(MenuActionItemStyle.Link).setURL(webPlayer).setLabel('대시보드');
-					const icon = toApiEmoji(emoji('globe'));
-					if (icon) item.setEmoji(icon);
-					return item;
-				});
-			}
-			return group;
-		})
-	];
+	const items: MenuItem[] = [];
+	if (nodeId) {
+		const label = `음성 서버 (${fitWidth(nodeId, TEXT_WIDTH.node)})`;
+		items.push({ label, icon: emoji('radio_wave'), to: { customId: controllerId.encode('voiceServer') } });
+	}
+	if (webPlayer) items.push({ label: '대시보드', icon: emoji('globe'), to: { url: webPlayer } });
+	return [overflowMenu({ items })];
 }
 
 /** 누가 신청했거나 왜 나오는 곡인지, 어느 채널에서 나오는지예요. */

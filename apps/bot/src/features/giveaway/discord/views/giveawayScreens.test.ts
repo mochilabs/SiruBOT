@@ -45,7 +45,8 @@ describe('나눔 관리 화면', () => {
 	});
 
 	it('상태에 맞는 버튼만 한 줄로 보여줘요', () => {
-		expect(labels(giveawayDetailView(detail))).toEqual(['지금 마감', '나눔 취소', '목록으로']);
+		expect(labels(giveawayDetailView(detail))).toEqual(['지금 마감', '목록으로']);
+		expect(text(giveawayDetailView(detail))).toContain('나눔 취소');
 		const ended = giveawayDetailView({ ...detail, status: 'ended', endedAt: at, winnerIds: ['222222222222222222'] });
 		expect(labels(ended)).toEqual(['당첨자 다시 뽑기', '목록으로']);
 		expect(text(ended)).toContain('<@222222222222222222>');
