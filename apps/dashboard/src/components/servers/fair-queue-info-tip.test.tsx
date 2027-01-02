@@ -37,8 +37,6 @@ describe("FairQueueInfoTip", () => {
 		expect(people()).toBe("AA");
 		for (let i = 0; i < 5; i++) await act(async () => vi.advanceTimersByTime(800));
 		expect(people()).toBe("AAABBC" + "ABCABA");
-		expect(document.body.textContent).toContain("C는 5곡 뒤에 들어요");
-		expect(document.body.textContent).toContain("C는 2곡 뒤에 들어요");
 		await act(async () => vi.advanceTimersByTime(2700));
 		expect(people()).toBe("AA");
 	});

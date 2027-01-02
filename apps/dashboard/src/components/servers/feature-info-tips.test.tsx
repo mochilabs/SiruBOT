@@ -12,7 +12,6 @@ const open = async (tip: ReactNode) => {
 	await act(async () => root.render(tip));
 	await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label$="설명 보기"]')!.click());
 };
-const text = () => document.body.textContent ?? "";
 const pass = async (times: number, ms: number) => {
 	for (let i = 0; i < times; i++) await act(async () => vi.advanceTimersByTime(ms));
 };
@@ -32,36 +31,41 @@ afterEach(async () => {
 });
 
 describe("설정 설명 애니메이션", () => {
-	it("허니팟은 함정 채널에 쓴 뒤에야 걸려요", async () => {
+	const stage = () => document.body.querySelector('svg[role="img"]')!;
+	const letters = () => [...stage().querySelectorAll("text")].map((node) => node.textContent).join(" ");
+
+	it("허니팟은 함정 채널까지 글이 퍼져요", async () => {
 		await open(<TrapInfoTip />);
-		expect(text()).toContain("채널마다 글을 남겨요");
+		expect(letters().match(/!/g)).toHaveLength(1);
 		await pass(2, 1100);
-		expect(text()).toContain("함정 채널에 쓰는 순간 걸려요");
-		await pass(1, 1100);
-		expect(text()).toContain("다른 채널에 쓴 글까지 지우고");
+		expect(letters().match(/!/g)).toHaveLength(3);
 	});
 
-	it("스타보드는 기준 수를 채우면 올라가요", async () => {
+	it("스타보드는 기준 수를 채운 뒤에 올라가요", async () => {
 		await open(<StarboardInfoTip />);
 		await pass(3, 800);
-		expect(text()).not.toContain("스타보드에 올라갔어요");
+		expect(letters().match(/A/g)).toHaveLength(1);
 		await pass(1, 800);
-		expect(text()).toContain("스타보드에 올라갔어요");
+		expect(letters().match(/A/g)).toHaveLength(2);
 	});
 
-	it("임시 음성 채널은 방이 생기고 비면 사라져요", async () => {
+	it("임시 음성 채널은 방이 생긴 뒤 친구가 들어와요", async () => {
 		await open(<TempVoiceInfoTip />);
-		await pass(1, 1300);
-		expect(text()).toContain("내 이름으로 된 방이 생기고");
-		await pass(3, 1300);
-		expect(text()).toContain("저절로 사라져요");
+		expect(letters()).not.toContain("B");
+		await pass(2, 1300);
+		expect(letters()).toContain("B");
 	});
 
-	it("음성 안내와 곡 전환 설명도 열려요", async () => {
-		await open(<AnnounceInfoTip mode="interrupt" />);
-		expect(document.body.querySelector('svg[role="img"]')?.getAttribute("aria-label")).toContain("2는 건너뛰어요");
-		await act(async () => root.render(null));
-		await open(<MixerInfoTip kind="normalization" />);
-		expect(text()).toContain("작은 곡을 키우지는 않아요");
+	it.each([
+		["음성 안내", <AnnounceInfoTip key="a" mode="interrupt" />],
+		["크로스페이드", <MixerInfoTip key="c" kind="crossfade" />],
+		["무음 스킵", <MixerInfoTip key="s" kind="silenceSkip" />],
+		["자동 믹스", <MixerInfoTip key="m" kind="automix" />],
+		["볼륨 정규화", <MixerInfoTip key="n" kind="normalization" />],
+	])("%s 그림 밑에는 글을 쓰지 않아요", async (_name, tip) => {
+		await open(tip);
+		const popup = document.body.querySelector(".pop-in")!;
+		expect(popup.querySelectorAll("p")).toHaveLength(1);
+		expect(popup.lastElementChild?.tagName).not.toBe("P");
 	});
 });

@@ -58,8 +58,3 @@ export function useLoopStep({ steps, stepMs, holdMs, restStep = steps - 1 }: Loo
 
 	return reduce ? { step: restStep, run: 0 } : { step, run };
 }
-
-/** One line under the picture that changes with the step. Its height is fixed so the popover never jumps. */
-export function StepCaption({ children }: { children: ReactNode }) {
-	return <p className="mt-2 flex min-h-9 items-center justify-center text-center text-xs font-semibold text-balance text-foreground">{children}</p>;
-}

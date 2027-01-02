@@ -3,7 +3,6 @@
 import { m } from "framer-motion";
 
 import { M3_SPRING } from "@/components/motion/tokens";
-import { cn } from "@/lib/utils";
 
 import { InfoTip, useLoopStep } from "./info-tip";
 
@@ -23,7 +22,6 @@ const LANES = [
 	{ label: "껐을 때", x: 0, order: (step: number): readonly Song[] => ADDED.slice(0, step + 1) },
 	{ label: "켰을 때", x: 148, order: (step: number): readonly Song[] => FAIR_STEPS[step] ?? [] },
 ] as const;
-const LAST_STEP = ADDED.length - 1;
 
 const LANE_W = 144;
 const ROW_H = 26;
@@ -56,10 +54,14 @@ function SongRow({ song, x, index }: { song: Song; x: number; index: number }) {
 /** Songs drop into both queues at once. */
 function FairQueueAnimation() {
 	const { step, run } = useLoopStep({ steps: ADDED.length, stepMs: 750, holdMs: 2600 });
-	const done = step === LAST_STEP;
 
 	return (
 		<>
+			<div className="mb-1.5 grid grid-cols-2 gap-1 text-center text-xs font-semibold text-muted-foreground" aria-hidden>
+				{LANES.map(({ label }) => (
+					<span key={label}>{label}</span>
+				))}
+			</div>
 			<svg viewBox={`0 0 ${LANE_W * 2 + 4} ${STAGE_H}`} className="block h-auto w-full" role="img" aria-label="A가 세 곡, B가 두 곡, C가 한 곡을 넣었을 때의 순서. 껐을 때는 C의 곡이 여섯 번째, 켰을 때는 세 번째로 나와요.">
 				{LANES.map(({ label, x, order }) => (
 					<g key={label}>
@@ -70,23 +72,13 @@ function FairQueueAnimation() {
 					</g>
 				))}
 			</svg>
-			<div className="mt-2 grid grid-cols-2 gap-1 text-center">
-				{LANES.map(({ label, order }, lane) => (
-					<p key={label} className="text-xs font-medium text-muted-foreground">
-						<span className="block text-sm font-bold text-foreground">{label}</span>
-						<span className={cn("transition-opacity duration-effects-default", done ? "opacity-100" : "opacity-0", lane === 1 && "font-semibold text-primary-text")}>
-							C는 {order(LAST_STEP).indexOf("C1")}곡 뒤에 들어요
-						</span>
-					</p>
-				))}
-			</div>
 		</>
 	);
 }
 
 export function FairQueueInfoTip() {
 	return (
-		<InfoTip title="페어큐 (FairQueue™)" description="한 사람이 여러 곡을 넣어도 다른 사람 곡이 사이사이에 나와요. 맨 위가 지금 나오는 곡이에요.">
+		<InfoTip title="페어큐 (FairQueue™)" description="신청한 사람끼리 한 곡씩 번갈아 나와요.">
 			<FairQueueAnimation />
 		</InfoTip>
 	);

@@ -8,7 +8,7 @@ import { Hash, Star, TriangleAlert, Volume2 } from "lucide-react";
 import { M3_SPRING } from "@/components/motion/tokens";
 import { cn } from "@/lib/utils";
 
-import { InfoTip, StepCaption, useLoopStep } from "./info-tip";
+import { InfoTip, useLoopStep } from "./info-tip";
 
 const WIDTH = 292;
 const PAD = 8;
@@ -54,51 +54,41 @@ function Person({ letter, className }: { letter: string; className: string }) {
 	);
 }
 
-const TRAP_CAPTIONS = [
-	"스팸 계정이 채널마다 글을 남겨요.",
-	"스팸 계정이 채널마다 글을 남겨요.",
-	"함정 채널에 쓰는 순간 걸려요.",
-	"다른 채널에 쓴 글까지 지우고, 정해 둔 조치를 해요.",
-];
 const TRAP_CHANNELS = ["채팅", "음악", "함정 채널"];
 
 function TrapAnimation() {
 	const { step, run } = useLoopStep({ steps: 4, stepMs: 1100, holdMs: 2800, restStep: 2 });
 	return (
-		<>
-			<Stage rows={3} label="스팸 계정이 채팅, 음악, 함정 채널에 차례로 글을 쓰고, 함정 채널에서 걸려 모든 글이 지워져요.">
-				{TRAP_CHANNELS.map((name, index) => (
-					<ChannelRow key={name} index={index} name={name} tone={index < 2 ? "plain" : step === 2 ? "caught" : "trap"} />
-				))}
-				{TRAP_CHANNELS.map(
-					(name, index) =>
-						index <= step && (
-							<m.g
-								key={`${run}-${name}`}
-								initial={{ x: 148, y: rowY(index) + ROW_H / 2, opacity: 0 }}
-								animate={{ x: 128, y: rowY(index) + ROW_H / 2, opacity: step === 3 ? 0 : 1 }}
-								transition={MOVE}
-							>
-								<Person letter="!" className="fill-destructive" />
-								<rect x={18} y={-3} width={index === 1 ? 84 : 108} height={6} rx={3} className="fill-destructive/40" />
-							</m.g>
-						),
-				)}
-			</Stage>
-			<StepCaption>{TRAP_CAPTIONS[step]}</StepCaption>
-		</>
+		<Stage rows={3} label="스팸 계정이 채팅, 음악, 함정 채널에 차례로 글을 쓰고, 함정 채널에서 걸려 모든 글이 지워져요.">
+			{TRAP_CHANNELS.map((name, index) => (
+				<ChannelRow key={name} index={index} name={name} tone={index < 2 ? "plain" : step === 2 ? "caught" : "trap"} />
+			))}
+			{TRAP_CHANNELS.map(
+				(name, index) =>
+					index <= step && (
+						<m.g
+							key={`${run}-${name}`}
+							initial={{ x: 148, y: rowY(index) + ROW_H / 2, opacity: 0 }}
+							animate={{ x: 128, y: rowY(index) + ROW_H / 2, opacity: step === 3 ? 0 : 1 }}
+							transition={MOVE}
+						>
+							<Person letter="!" className="fill-destructive" />
+							<rect x={18} y={-3} width={index === 1 ? 84 : 108} height={6} rx={3} className="fill-destructive/40" />
+						</m.g>
+					),
+			)}
+		</Stage>
 	);
 }
 
 export function TrapInfoTip() {
 	return (
-		<InfoTip title="허니팟" description="사람은 쓸 일이 없는 채널을 하나 두면, 아무 데나 글을 쓰는 스팸 계정만 걸려요. 서버를 관리하는 멤버는 걸리지 않아요.">
+		<InfoTip title="허니팟" description="함정 채널에 글을 쓴 스팸 계정을 잡아요.">
 			<TrapAnimation />
 		</InfoTip>
 	);
 }
 
-const ROOM_CAPTIONS = ["입장용 채널에 들어가면", "내 이름으로 된 방이 생기고 그리로 옮겨져요.", "친구도 들어올 수 있어요.", "모두 나가면", "방이 잠시 후 저절로 사라져요."];
 const IN_LOBBY = { x: 210, y: rowY(0) + ROW_H / 2 };
 const roomSeat = (seat: number) => ({ x: 210 + seat * 28, y: rowY(1) + ROW_H / 2 });
 
@@ -107,29 +97,26 @@ function TempVoiceAnimation() {
 	const roomOpen = step >= 1 && step <= 3;
 	const gone = step >= 3;
 	return (
-		<>
-			<Stage rows={2} label="A가 입장용 채널에 들어가면 A의 방이 생겨 옮겨지고, B도 들어온 뒤 모두 나가면 방이 사라져요.">
-				<ChannelRow index={0} name="입장용 채널" voice />
-				<m.g initial={false} animate={{ opacity: roomOpen ? 1 : 0, y: roomOpen ? 0 : -10 }} transition={MOVE}>
-					<ChannelRow index={1} name="A의 방" voice />
+		<Stage rows={2} label="A가 입장용 채널에 들어가면 A의 방이 생겨 옮겨지고, B도 들어온 뒤 모두 나가면 방이 사라져요.">
+			<ChannelRow index={0} name="입장용 채널" voice />
+			<m.g initial={false} animate={{ opacity: roomOpen ? 1 : 0, y: roomOpen ? 0 : -10 }} transition={MOVE}>
+				<ChannelRow index={1} name="A의 방" voice />
+			</m.g>
+			<m.g key={`${run}-a`} initial={{ ...IN_LOBBY, x: IN_LOBBY.x + 30, opacity: 0 }} animate={{ ...(step === 0 ? IN_LOBBY : roomSeat(0)), opacity: gone ? 0 : 1 }} transition={MOVE}>
+				<Person letter="A" className="fill-primary-control" />
+			</m.g>
+			{step >= 2 && (
+				<m.g key={`${run}-b`} initial={{ ...roomSeat(2), opacity: 0 }} animate={{ ...roomSeat(1), opacity: gone ? 0 : 1 }} transition={MOVE}>
+					<Person letter="B" className="fill-info" />
 				</m.g>
-				<m.g key={`${run}-a`} initial={{ ...IN_LOBBY, x: IN_LOBBY.x + 30, opacity: 0 }} animate={{ ...(step === 0 ? IN_LOBBY : roomSeat(0)), opacity: gone ? 0 : 1 }} transition={MOVE}>
-					<Person letter="A" className="fill-primary-control" />
-				</m.g>
-				{step >= 2 && (
-					<m.g key={`${run}-b`} initial={{ ...roomSeat(2), opacity: 0 }} animate={{ ...roomSeat(1), opacity: gone ? 0 : 1 }} transition={MOVE}>
-						<Person letter="B" className="fill-info" />
-					</m.g>
-				)}
-			</Stage>
-			<StepCaption>{ROOM_CAPTIONS[step]}</StepCaption>
-		</>
+			)}
+		</Stage>
 	);
 }
 
 export function TempVoiceInfoTip() {
 	return (
-		<InfoTip title="임시 음성 채널" description="필요할 때만 생기는 음성 채널이에요. 채널을 미리 여러 개 만들어 두지 않아도 돼요.">
+		<InfoTip title="임시 음성 채널" description="들어가면 내 방이 생기고, 모두 나가면 사라져요.">
 			<TempVoiceAnimation />
 		</InfoTip>
 	);
@@ -149,32 +136,29 @@ function StarboardAnimation() {
 		</>
 	);
 	return (
-		<>
-			<Stage rows={2} label={`메시지에 별이 ${STARBOARD_THRESHOLD_DEFAULT}개 달리면 스타보드 채널에도 올라가요.`}>
-				<ChannelRow index={0} name="채팅" />
-				<ChannelRow index={1} name="스타보드" />
-				<g transform={`translate(104 ${rowY(0) + ROW_H / 2})`}>{message}</g>
-				<g transform={`translate(${PAD + STAR_X} ${rowY(0) + ROW_H / 2})`}>
-					<rect y={-10} width={38} height={20} rx={10} className={cn("transition-colors duration-effects-default", stars >= STARBOARD_THRESHOLD_DEFAULT ? "fill-accent" : "fill-surface-2")} />
-					<Star x={6} y={-6} size={12} className="fill-warning text-warning" aria-hidden />
-					<text x={27} y={4} textAnchor="middle" className="fill-foreground text-2xs font-bold tabular-nums">
-						{stars}
-					</text>
-				</g>
-				{posted && (
-					<m.g key={run} initial={{ x: 104, y: rowY(0) + ROW_H / 2, opacity: 0 }} animate={{ x: 104, y: rowY(1) + ROW_H / 2, opacity: 1 }} transition={MOVE}>
-						{message}
-					</m.g>
-				)}
-			</Stage>
-			<StepCaption>{posted ? "기준 수를 채워서 스타보드에 올라갔어요." : `별이 ${STARBOARD_THRESHOLD_DEFAULT}개 모이면 올라가요.`}</StepCaption>
-		</>
+		<Stage rows={2} label={`메시지에 별이 ${STARBOARD_THRESHOLD_DEFAULT}개 달리면 스타보드 채널에도 올라가요.`}>
+			<ChannelRow index={0} name="채팅" />
+			<ChannelRow index={1} name="스타보드" />
+			<g transform={`translate(104 ${rowY(0) + ROW_H / 2})`}>{message}</g>
+			<g transform={`translate(${PAD + STAR_X} ${rowY(0) + ROW_H / 2})`}>
+				<rect y={-10} width={38} height={20} rx={10} className={cn("transition-colors duration-effects-default", stars >= STARBOARD_THRESHOLD_DEFAULT ? "fill-accent" : "fill-surface-2")} />
+				<Star x={6} y={-6} size={12} className="fill-warning text-warning" aria-hidden />
+				<text x={27} y={4} textAnchor="middle" className="fill-foreground text-2xs font-bold tabular-nums">
+					{stars}
+				</text>
+			</g>
+			{posted && (
+				<m.g key={run} initial={{ x: 104, y: rowY(0) + ROW_H / 2, opacity: 0 }} animate={{ x: 104, y: rowY(1) + ROW_H / 2, opacity: 1 }} transition={MOVE}>
+					{message}
+				</m.g>
+			)}
+		</Stage>
 	);
 }
 
 export function StarboardInfoTip() {
 	return (
-		<InfoTip title="스타보드" description="멤버들이 별을 많이 단 메시지를 한 채널에 모아요. 기준 수와 이모지는 바꿀 수 있어요.">
+		<InfoTip title="스타보드" description="별을 많이 받은 메시지를 한 채널에 모아요.">
 			<StarboardAnimation />
 		</InfoTip>
 	);
@@ -242,9 +226,8 @@ function AnnounceAnimation({ mode }: { mode: TtsAnnounceModeSetting }) {
 
 export function AnnounceInfoTip({ mode }: { mode: TtsAnnounceModeSetting }) {
 	return (
-		<InfoTip title="음성 안내 방식" description="안내를 읽는 중에 새 안내가 또 들어오면 어떻게 할지 정해요. 1, 2, 3이 연달아 들어온 모습이에요.">
+		<InfoTip title="음성 안내 방식" description="안내 세 개가 한꺼번에 들어왔을 때예요.">
 			<AnnounceAnimation mode={mode} />
-			<p className="mt-2 text-xs font-medium text-muted-foreground">최신 안내만은 읽던 안내를 끝내고, 기다리던 것 중 마지막 하나만 읽어요.</p>
 		</InfoTip>
 	);
 }
