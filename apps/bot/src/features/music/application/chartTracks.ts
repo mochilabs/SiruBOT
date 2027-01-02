@@ -1,22 +1,24 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { chartSearchQuery, chartSongKey, pickChartTrack } from '@sirubot/utils/chartMatch';
-import type { MusicChartEntry } from '@sirubot/utils/charts';
+import { chartSearchQuery, chartSongKey, pickChartTrack, type ChartSong } from '@sirubot/utils/chartMatch';
 import type { PrismaClient } from '@sirubot/prisma';
-import type { Track } from 'lavalink-client';
+import type { Track, UnresolvedTrack } from 'lavalink-client';
+import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
+import { isPendingTrack, pendingUserData } from '../lavalink/queue/pendingTrack.ts';
+import { getTargetNextTrack } from '../lavalink/queue/queueWrapper.ts';
 import type { SearchNode } from './playlistPlayback.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** 지워진 영상이 계속 남지 않게 찾은 곡도 다시 찾아요. */
 const FOUND_MS = 30 * DAY_MS;
 const MISSING_MS = DAY_MS;
-/** 첫 다섯 곡은 바로 찾아 재생을 시작하고, 그 뒤로는 천천히 찾아요. 몰아서 검색하면 유튜브가 노드 IP의 응답을 끊어요. */
+/** 보통은 곡이 바뀔 때 한 번만 검색해요. 빠르게 넘기거나 여러 서버가 겹칠 때만 이 제한에 걸려요. 몰아서 검색하면 유튜브가 노드 IP의 응답을 끊어요. */
 const SEARCH_BURST = 5;
 const SEARCH_GAP_MS = 2_000;
 /** 검색이 이만큼 이어서 실패하면 막힌 것으로 보고 한동안 검색하지 않아요. */
 const FAILURES_TO_PAUSE = 3;
 const PAUSE_MS = 10 * 60_000;
 
-export interface ChartTrackDeps {
+export interface ChartTracksDeps {
 	db: Pick<PrismaClient, 'chartTrack'>;
 	logger: { warn(message: string): void };
 	now?: () => number;
@@ -24,7 +26,7 @@ export interface ChartTrackDeps {
 }
 
 /** 차트 곡은 누가 틀 때 처음 한 번만 유튜브에서 찾고, 찾은 곡을 모든 서버가 같이 써요. */
-export class ChartTrackResolver {
+export class ChartTracks {
 	private readonly now: () => number;
 	private readonly wait: (ms: number) => Promise<unknown>;
 	private readonly searching = new Map<string, Promise<string | null>>();
@@ -33,19 +35,58 @@ export class ChartTrackResolver {
 	private failures = 0;
 	private pausedUntil = -Infinity;
 
-	public constructor(private readonly deps: ChartTrackDeps) {
+	public constructor(private readonly deps: ChartTracksDeps) {
 		this.now = deps.now ?? Date.now;
 		this.wait = deps.wait ?? sleep;
 	}
 
-	public toSavedTrack(entry: MusicChartEntry) {
-		return {
-			track: { title: entry.title, url: chartSearchQuery(entry), source: 'youtube' },
-			resolve: (node: SearchNode, requester: unknown) => this.resolve(entry, node, requester)
-		};
+	/** 대기열에 제목만 넣어 두는 곡이에요. */
+	public createPending({ title, artist }: ChartSong, requester: Track['requester']): UnresolvedTrack {
+		return this.attach({ info: { title, author: artist }, pluginInfo: {}, requester, userData: pendingUserData() });
 	}
 
-	private async resolve(entry: MusicChartEntry, node: SearchNode, requester: unknown): Promise<Track | undefined> {
+	/** lavalink-client는 `resolve`가 있어야 대기열에 받아 줘요. 저장했다 불러온 곡에는 없어서 다시 붙여요. */
+	public attach(track: Omit<UnresolvedTrack, 'resolve'>): UnresolvedTrack {
+		const pending = track as UnresolvedTrack;
+		pending.resolve = async (player) => {
+			if (!(await this.fill(pending, player.node))) throw new Error(`맞는 유튜브 곡이 없어요: ${pending.info.title}`);
+		};
+		return pending;
+	}
+
+	/**
+	 * 다음 곡의 영상을 찾아 그 자리에서 채워요. 맞는 영상이 없는 곡은 빼고 그다음 곡을 찾아요.
+	 * 검색이 막혔으면 그대로 두고, 당장 틀어야 하는 `now`일 때만 빼요.
+	 */
+	public async prepareNext(
+		player: CustomPlayer,
+		{ now = false, next = () => getTargetNextTrack(player) }: { now?: boolean; next?: () => Track | UnresolvedTrack | null | undefined } = {}
+	): Promise<void> {
+		for (let track = next(); isPendingTrack(track); track = next()) {
+			try {
+				if (await this.fill(track, player.node)) return;
+			} catch (error) {
+				this.deps.logger.warn(`[chart] ${track.info.title} 영상을 찾지 못했어요 (guild ${player.guildId}): ${String(error)}`);
+				if (!now) return;
+			}
+			const index = player.queue.tracks.indexOf(track);
+			if (index < 0) return;
+			player.queue.tracks.splice(index, 1);
+		}
+	}
+
+	private async fill(track: UnresolvedTrack, node: SearchNode): Promise<boolean> {
+		const found = await this.find({ title: track.info.title, artist: track.info.author ?? '' }, node, track.requester);
+		// 아밍과 건너뛰기가 겹치면 먼저 끝난 쪽이 이미 채웠어요.
+		if (!isPendingTrack(track)) return true;
+		if (!found) return false;
+		const { pending: _pending, ...userData } = track.userData ?? {};
+		delete (track as Partial<UnresolvedTrack>).resolve;
+		Object.assign(track, found, { requester: track.requester, userData: { ...found.userData, ...userData } });
+		return true;
+	}
+
+	public async find(entry: ChartSong, node: SearchNode, requester: unknown): Promise<Track | undefined> {
 		const key = chartSongKey(entry);
 		const saved = await this.load(key);
 		if (saved && saved.encoded === null) return undefined;
@@ -68,7 +109,7 @@ export class ChartTrackResolver {
 		return row && row.searchedAt.getTime() + keepMs > this.now() ? row : null;
 	}
 
-	private async search(key: string, entry: MusicChartEntry, node: SearchNode): Promise<string | null> {
+	private async search(key: string, entry: ChartSong, node: SearchNode): Promise<string | null> {
 		const tracks = await this.searchYoutube(chartSearchQuery(entry), node);
 		const encoded = pickChartTrack(entry, tracks)?.encoded ?? null;
 		const data = { title: entry.title, artist: entry.artist, encoded, searchedAt: new Date(this.now()) };
