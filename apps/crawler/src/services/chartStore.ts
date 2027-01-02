@@ -1,6 +1,7 @@
 import { MUSIC_CHART_SIZE, musicChartSchema, type MusicChart, type MusicChartEntry, type MusicChartId } from '@sirubot/utils/charts';
 import type { ChartSource } from '../sources/types.ts';
 import type { FetchHtml } from '../utils/fetchHtml.ts';
+import type { ChartDb } from './chartDb.ts';
 
 const RETRY_MS = 10 * 60_000;
 export const MAX_AGE_MS = 24 * 60 * 60_000;
@@ -12,6 +13,7 @@ export interface ChartStoreDeps {
 	fetchHtml: FetchHtml;
 	logger: { info(message: string): void; warn(message: string): void };
 	refreshMs: number;
+	db?: Pick<ChartDb, 'load' | 'save'> | null;
 	now?: () => number;
 }
 
@@ -25,8 +27,17 @@ export class ChartStore {
 		this.now = deps.now ?? Date.now;
 	}
 
-	public start(): void {
-		for (const source of this.deps.sources) void this.run(source);
+	/** 저장한 차트부터 내주고, 다음 갱신 시각이 지난 차트만 사이트에서 다시 읽어요. */
+	public async start(): Promise<void> {
+		try {
+			for (const chart of (await this.deps.db?.load()) ?? []) this.charts.set(chart.id, chart);
+		} catch (error) {
+			this.deps.logger.warn(`저장한 차트를 불러오지 못했어요: ${String(error)}`);
+		}
+		for (const source of this.deps.sources) {
+			const saved = this.charts.get(source.id);
+			this.schedule(source, saved ? Math.max(0, saved.fetchedAt + this.deps.refreshMs - this.now()) : 0);
+		}
 	}
 
 	public stop(): void {
@@ -44,8 +55,12 @@ export class ChartStore {
 	public async refresh(source: ChartSource): Promise<boolean> {
 		try {
 			const entries = checkEntries(await source.fetch(this.deps.fetchHtml));
-			this.charts.set(source.id, musicChartSchema.parse({ id: source.id, fetchedAt: this.now(), entries }));
+			const chart = musicChartSchema.parse({ id: source.id, fetchedAt: this.now(), entries });
+			this.charts.set(source.id, chart);
 			this.deps.logger.info(`${source.id} 차트 ${entries.length}곡을 읽었어요.`);
+			await this.deps.db
+				?.save(chart)
+				.catch((error: unknown) => this.deps.logger.warn(`${source.id} 차트를 저장하지 못했어요: ${String(error)}`));
 			return true;
 		} catch (error) {
 			this.deps.logger.warn(`${source.id} 차트를 읽지 못해 마지막 차트를 유지해요: ${error instanceof Error ? error.message : String(error)}`);
@@ -55,10 +70,14 @@ export class ChartStore {
 
 	private async run(source: ChartSource): Promise<void> {
 		const ok = await this.refresh(source);
+		this.schedule(source, ok ? this.deps.refreshMs : RETRY_MS);
+	}
+
+	private schedule(source: ChartSource, delayMs: number): void {
 		if (this.stopped) return;
 		this.timers.set(
 			source.id,
-			setTimeout(() => void this.run(source), ok ? this.deps.refreshMs : RETRY_MS)
+			setTimeout(() => void this.run(source), delayMs)
 		);
 	}
 }

@@ -16,7 +16,7 @@ Discord music bot monorepo (Turborepo + Yarn 4, Node 22+, ESM). Apps: `bot` (Sap
 | data-api | 3002 | `GET /api/health` | Its auth key. Redis for hubs, PostgreSQL for memory tidy, ISRC and Wrapped. crawler for lyrics and the horoscope |
 | storage | 3003 | `GET /health` | Its auth key and `STORAGE_PUBLIC_URL`. No DB |
 | notifier | 3004 | `GET /health` | Its auth key and PostgreSQL. Redis plus a running bot to create webhooks |
-| crawler | 3005 | `GET /health` | Its auth key. No DB or Redis |
+| crawler | 3005 | `GET /health` | Its auth key. PostgreSQL is optional (keeps the charts across restarts) |
 
 Backend apps run from `dist/`: build first (`yarn workspace @sirubot/<app> build`, or keep `yarn watch` running), then `yarn workspace @sirubot/<app> start`. `docker/docker-compose.yml` starts Redis, PostgreSQL and a plugin-less Lavalink (no YouTube or mixer; `docs/setup-dev.md`).
 

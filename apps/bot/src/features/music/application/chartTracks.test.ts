@@ -5,11 +5,13 @@ import { ChartTrackResolver } from './chartTracks.ts';
 const song = (title: string) => ({ rank: 1, title, artist: '가수' });
 
 function setup() {
-	const saved = new Map<string, string>();
+	type Row = { key: string; encoded: string | null; searchedAt: Date };
+	const rows = new Map<string, Row>();
+	const clock = { now: 0 };
 	const waits: number[] = [];
-	const store = {
-		get: vi.fn(async (key: string) => saved.get(key) ?? null),
-		set: vi.fn(async (key: string, value: string, _ttl: number) => void saved.set(key, value))
+	const chartTrack = {
+		findUnique: vi.fn(async ({ where }: { where: { key: string } }) => rows.get(where.key) ?? null),
+		upsert: vi.fn(async ({ create }: { create: Row }) => void rows.set(create.key, create))
 	};
 	const node = {
 		search: vi.fn(async ({ query }: { query: string }) => ({
@@ -17,8 +19,9 @@ function setup() {
 		})),
 		decode: { singleTrack: vi.fn(async (encoded: string, requester: unknown) => ({ encoded, requester }) as Track | null) }
 	};
-	const create = () => new ChartTrackResolver({ store, logger: { warn: vi.fn() }, now: () => 0, wait: async (ms) => waits.push(ms) });
-	return { store, node, waits, create };
+	const create = () =>
+		new ChartTrackResolver({ db: { chartTrack } as never, logger: { warn: vi.fn() }, now: () => clock.now, wait: async (ms) => waits.push(ms) });
+	return { chartTrack, clock, node, waits, create };
 }
 
 describe('ChartTrackResolver', () => {
@@ -47,23 +50,31 @@ describe('ChartTrackResolver', () => {
 		expect(waits).toEqual([2_000, 4_000, 6_000]);
 	});
 
-	it('맞는 곡이 없으면 하루 동안 다시 검색하지 않아요', async () => {
-		const { store, node, create } = setup();
-		node.search.mockResolvedValue({ tracks: [] });
-		const { resolve } = create().toSavedTrack(song('없는 곡'));
-		await expect(resolve(node, {})).resolves.toBeUndefined();
-		await expect(resolve(node, {})).resolves.toBeUndefined();
-		expect(node.search).toHaveBeenCalledOnce();
-		expect(store.set.mock.calls[0]![2]).toBe(24 * 60 * 60);
+	it('못 찾은 곡은 하루, 찾은 곡은 30일 뒤에 다시 찾아요', async () => {
+		const { clock, node, create } = setup();
+		node.search.mockResolvedValueOnce({ tracks: [] });
+		const missing = create().toSavedTrack(song('없는 곡'));
+		await expect(missing.resolve(node, {})).resolves.toBeUndefined();
+		await expect(missing.resolve(node, {})).resolves.toBeUndefined();
+		expect(node.search).toHaveBeenCalledTimes(1);
+		clock.now = 25 * 60 * 60_000;
+		await expect(missing.resolve(node, {})).resolves.toBeDefined();
+		clock.now += 29 * 24 * 60 * 60_000;
+		await missing.resolve(node, {});
+		expect(node.search).toHaveBeenCalledTimes(2);
+		clock.now += 2 * 24 * 60 * 60_000;
+		await missing.resolve(node, {});
+		expect(node.search).toHaveBeenCalledTimes(3);
 	});
 
-	it('저장한 곡을 풀지 못하거나 저장소가 끊겨도 검색해서 틀어요', async () => {
-		const { store, node, create } = setup();
-		store.get.mockResolvedValueOnce('old');
+	it('저장한 곡을 풀지 못하거나 DB가 끊겨도 검색해서 틀어요', async () => {
+		const { chartTrack, node, create } = setup();
+		const { resolve } = create().toSavedTrack(song('노래'));
+		await resolve(node, {});
 		node.decode.singleTrack.mockRejectedValueOnce(new Error('bad encoding'));
-		await expect(create().toSavedTrack(song('노래')).resolve(node, {})).resolves.toMatchObject({ encoded: 'enc:가수 노래' });
-		store.get.mockRejectedValueOnce(new Error('redis down'));
-		store.set.mockRejectedValueOnce(new Error('redis down'));
-		await expect(create().toSavedTrack(song('노래')).resolve(node, {})).resolves.toMatchObject({ encoded: 'enc:가수 노래' });
+		await expect(resolve(node, {})).resolves.toMatchObject({ encoded: 'enc:가수 노래' });
+		chartTrack.findUnique.mockRejectedValueOnce(new Error('db down'));
+		chartTrack.upsert.mockRejectedValueOnce(new Error('db down'));
+		await expect(resolve(node, {})).resolves.toMatchObject({ encoded: 'enc:가수 노래' });
 	});
 });
