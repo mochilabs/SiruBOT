@@ -18,7 +18,7 @@ async function main(): Promise<void> {
 
 	await fastify.listen({ port: env.PORT, host: '0.0.0.0' });
 	logger.info(`crawler가 ${env.PORT} 포트에서 들었어요.`);
-	charts.start();
+	await charts.start();
 }
 
 void main().catch((error) => {

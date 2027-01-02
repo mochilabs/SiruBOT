@@ -352,7 +352,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			store: cacheStore
 		});
 		container.stoppables.push(container.voiceLab);
-		container.chartTracks = new ChartTrackResolver({ store: cacheStore, logger: appLogger });
+		container.chartTracks = new ChartTrackResolver({ db: container.db, logger: appLogger });
 		container.debugReports = createDebugReports({
 			store: cacheStore
 		});

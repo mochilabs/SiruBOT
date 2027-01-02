@@ -16,6 +16,7 @@ const envSchema = z
 		LYRICS_CAPTIONS_ENABLED: flag,
 		LYRICS_NETEASE_ENABLED: flag,
 		LYRICS_LRCMUX_ENABLED: flag,
+		DATABASE_URL: z.string().optional(),
 		CRAWLER_AUTH_KEY: z.string().optional(),
 		AUTH_KEY: z.string().optional()
 	})

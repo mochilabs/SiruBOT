@@ -35,7 +35,7 @@ describe('ChartStore', () => {
 		vi.useFakeTimers();
 		const fetch = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(entries(100));
 		const { store } = setup(fetch);
-		store.start();
+		await store.start();
 		await vi.advanceTimersByTimeAsync(10 * 60_000);
 		expect(fetch).toHaveBeenCalledTimes(2);
 		await vi.advanceTimersByTimeAsync(59 * 60_000);
@@ -43,5 +43,31 @@ describe('ChartStore', () => {
 		store.stop();
 		await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
 		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it('저장한 차트를 바로 내주고, 갱신할 때가 된 뒤에만 사이트를 읽어 다시 저장해요', async () => {
+		vi.useFakeTimers();
+		const fetch = vi.fn().mockResolvedValue(entries(100));
+		const db = { load: async () => [{ id: 'melon' as const, fetchedAt: 1_000, entries: entries(95) }], save: vi.fn(async () => undefined) };
+		const store = new ChartStore({ sources: [{ id: 'melon', fetch }], fetchHtml: vi.fn(), logger, refreshMs: 60_000, now: () => 31_000, db });
+		await store.start();
+		expect(store.get('melon')?.entries).toHaveLength(95);
+		await vi.advanceTimersByTimeAsync(29_000);
+		expect(fetch).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(store.get('melon')?.entries).toHaveLength(100);
+		expect(db.save).toHaveBeenCalledOnce();
+		store.stop();
+	});
+
+	it('DB가 꺼져 있어도 차트를 읽어요', async () => {
+		vi.useFakeTimers();
+		const down = async () => Promise.reject(new Error('db down'));
+		const source: ChartSource = { id: 'melon', fetch: async () => entries(100) };
+		const store = new ChartStore({ sources: [source], fetchHtml: vi.fn(), logger, refreshMs: 60_000, db: { load: down, save: down } });
+		await store.start();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.get('melon')?.entries).toHaveLength(100);
+		store.stop();
 	});
 });
