@@ -97,27 +97,44 @@ function SilenceSkipGraph() {
 	);
 }
 
-const TRACK_ROW_H = 24;
-const CURRENT_BEATS = 9;
-const BEAT_GAP = GRAPH_W / CURRENT_BEATS;
+const LANE_H = 36;
+const MIX_H = LANE_H * 2 + 4;
+/** Every fourth bar is the beat, drawn taller. */
+const BEAT = 4;
+const MIX_FROM = 12;
+const MIX_TO = 20;
+const MIX_BEATS = [12, 16, 20];
+const barX = (i: number) => i * BAR_PITCH + (BAR_PITCH - BAR_WIDTH) / 2;
+/** Where the next song's bars are before its tempo is matched: slower and late. */
+const looseX = (i: number) => barX(MIX_FROM) + 17 + (i - MIX_FROM) * BAR_PITCH * 1.24;
+const beatLevel = (i: number) => (i % BEAT === 0 ? 1 : 0.24 + 0.3 * barLevel(i));
+/** 1 at the start of the mix, 0 at its end. */
+const fadeOut = (i: number) => Math.min(1, Math.max(0, 1 - (i - MIX_FROM) / (MIX_TO + 1 - MIX_FROM)));
 
-/** Beat marks of two songs: first at their own tempo, then the next song follows the current one. */
+/** The next song slides in until its beats lock onto the current song's, then the playhead crosses over. */
 function AutomixGraph() {
-	const { step } = useLoopStep({ steps: 2, stepMs: 1800, holdMs: 2600 });
-	const matched = step === 1;
+	const { step, run } = useLoopStep({ steps: 2, stepMs: 1100, holdMs: 4200 });
+	const locked = step === 1;
+	const bar = (i: number, lane: 0 | 1, level: number) => {
+		const height = Math.max(4, (LANE_H - 6) * beatLevel(i) * level);
+		return { y: lane * (LANE_H + 4) + (LANE_H - height) / 2, width: BAR_WIDTH, height, rx: BAR_WIDTH / 2 };
+	};
 	return (
-		<div className="overflow-hidden rounded-card bg-surface-2">
-			<svg viewBox={`0 0 ${GRAPH_W} ${TRACK_ROW_H * 2 + 12}`} className="block h-auto w-full" role="img" aria-label="다음 곡의 빠르기를 지금 곡에 맞춰 두 곡의 박자가 겹쳐요.">
-				{Array.from({ length: CURRENT_BEATS }, (_, i) => {
-					const x = (i + 0.5) * BEAT_GAP;
-					return (
-						<g key={i}>
-							<m.rect x={x - 6} y={2} width={12} height={TRACK_ROW_H * 2 + 8} rx={6} className="fill-accent" initial={false} animate={{ opacity: matched ? 1 : 0 }} transition={M3_SPRING.expressive.slowEffects} />
-							<rect x={x - 2.5} y={6} width={5} height={TRACK_ROW_H - 4} rx={2.5} className="fill-primary-control" />
-							<m.rect y={TRACK_ROW_H + 10} width={5} height={TRACK_ROW_H - 4} rx={2.5} className="fill-muted-foreground" initial={false} animate={{ x: matched ? x - 2.5 : 4 + i * BEAT_GAP * 1.16 }} transition={M3_SPRING.expressive.slowSpatial} />
-						</g>
-					);
+		<div className="overflow-hidden">
+			<svg viewBox={`0 0 ${GRAPH_W} ${MIX_H}`} className="block h-auto w-full" role="img" aria-label="다음 곡이 빠르기를 맞추며 들어와 박자가 겹치고, 그대로 다음 곡으로 넘어가요.">
+				{MIX_BEATS.map((i) => (
+					<m.rect key={i} x={barX(i) - 2.5} y={0} width={BAR_WIDTH + 5} height={MIX_H} rx={5} className="fill-accent" initial={false} animate={{ opacity: locked ? 1 : 0 }} transition={{ ...M3_SPRING.expressive.slowEffects, delay: locked ? 0.35 : 0 }} />
+				))}
+				{Array.from({ length: MIX_TO + 1 }, (_, i) => (
+					<rect key={i} x={barX(i)} {...bar(i, 0, 0.2 + 0.8 * fadeOut(i))} className="fill-primary-control" />
+				))}
+				{Array.from({ length: BAR_COUNT - MIX_FROM }, (_, index) => {
+					const i = index + MIX_FROM;
+					return <m.rect key={i} {...bar(i, 1, 1 - 0.8 * fadeOut(i))} className="fill-muted-foreground" initial={false} animate={{ x: locked ? barX(i) : looseX(i) }} transition={M3_SPRING.expressive.slowSpatial} />;
 				})}
+				{locked && (
+					<m.line key={run} y1={0} y2={MIX_H} strokeWidth={1.5} className="stroke-foreground/70" initial={{ x: 0 }} animate={{ x: GRAPH_W + 2 }} transition={{ duration: 3.2, delay: 0.7, ease: "linear" }} />
+				)}
 			</svg>
 		</div>
 	);
