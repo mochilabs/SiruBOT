@@ -59,23 +59,31 @@ describe('tidyUser', () => {
 describe('findCandidates', () => {
 	const EMPTY = '# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments';
 
+	const TIDIED_AT_FIELD = { name: 'tidiedAt' };
+
 	function makeDb(ids: string[]) {
-		const queryRaw = vi.fn(async (_strings: TemplateStringsArray, ..._values: unknown[]) => ids.map((userId) => ({ userId })));
-		const findMany = vi.fn(async (args: { where: { userId: { in: string[] } } }) =>
-			args.where.userId.in.map((userId) => ({ ...row, userId, longTerm: userId === 'u2' ? EMPTY : FILE }))
+		const findMany = vi.fn(async ({ skip, take }: { where: object; skip: number; take: number }) =>
+			ids.slice(skip, skip + take).map((userId) => ({ ...row, userId, longTerm: userId.startsWith('empty') ? EMPTY : FILE }))
 		);
-		return { db: { $queryRaw: queryRaw, userMemory: { findMany } } as never, queryRaw };
+		return { db: { userMemory: { findMany, fields: { tidiedAt: TIDIED_AT_FIELD } } } as never, findMany };
 	}
 
-	it('정리한 뒤 바뀐 행만 뽾도록 두 시각 컬럼을 비교해요', async () => {
-		const { db, queryRaw } = makeDb(['u1']);
+	it('정리한 뒤 바뀐 행만 뽑도록 두 시각 컬럼을 비교해요', async () => {
+		const { db, findMany } = makeDb(['u1']);
 		await findCandidates(db, 10);
-		const [strings] = queryRaw.mock.calls[0]!;
-		expect(strings.join('?')).toContain('"updatedAt" > "tidiedAt"');
+		expect(findMany.mock.calls[0]![0].where).toMatchObject({
+			OR: [{ tidiedAt: null }, { updatedAt: { gt: TIDIED_AT_FIELD } }]
+		});
+	});
+
+	it('빈 기억이 한 쪽을 다 채워도 다음 쪽에서 찾아요', async () => {
+		const { db, findMany } = makeDb(['empty1', 'empty2', 'empty3', 'u1']);
+		expect(await findCandidates(db, 1)).toEqual(['u1']);
+		expect(findMany).toHaveBeenCalledTimes(2);
 	});
 
 	it('항목이 있는 기억만, 정한 수까지만 골라요', async () => {
-		const { db } = makeDb(['u1', 'u2', 'u3']);
+		const { db } = makeDb(['u1', 'empty', 'u3']);
 		expect(await findCandidates(db, 2)).toEqual(['u1', 'u3']);
 	});
 });

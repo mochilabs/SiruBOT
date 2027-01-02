@@ -169,27 +169,27 @@ const CANDIDATE_SCAN_FACTOR = 10;
 export async function findCandidates(db: PrismaClient, limit: number): Promise<string[]> {
 	const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
 	const scanCap = limit * CANDIDATE_SCAN_FACTOR;
-	// 바뀌지 않은 기억이 스캔 창을 채워 바뀐 기억이 차례가 오지 않는 일이 없게, 정리 뒤 바뀐 행만 뽑아요.
-	// Prisma의 where로는 시각 컬럼끼리 비교할 수 없어서 ID만 원시 쿼리로 읽고, 내용은 Store로 읽어요.
-	const eligible = await db.$queryRaw<{ userId: string }[]>`
-		SELECT "userId" FROM "UserMemory"
-		WHERE "longTerm" IS NOT NULL
-			AND ("tidiedAt" IS NULL OR ("tidiedAt" < ${cutoff} AND "updatedAt" > "tidiedAt"))
-		ORDER BY "tidiedAt" ASC NULLS FIRST, "userId" ASC
-		LIMIT ${scanCap}
-	`;
+	const pageSize = limit * 3;
 	const candidates: string[] = [];
-	for (let start = 0; start < eligible.length && candidates.length < limit; start += limit * 3) {
-		const userIds = eligible.slice(start, start + limit * 3).map((row) => row.userId);
-		const rows = await userMemoryStore.readMany(asStoreDb(db), userIds);
-		const content = new Map(rows.map((row) => [row.userId, row]));
-		for (const userId of userIds) {
-			const row = content.get(userId);
-			if (!row || row.unreadable) continue;
+	for (let skip = 0; skip < scanCap && candidates.length < limit; skip += pageSize) {
+		const take = Math.min(pageSize, scanCap - skip);
+		// 바뀌지 않은 기억이 스캔 창을 채워 바뀐 기억이 차례가 오지 않는 일이 없게, 정리 뒤 바뀐 행만 뽑아요.
+		const rows = await userMemoryStore.findMany(asStoreDb(db), {
+			where: {
+				longTerm: { not: Prisma.DbNull },
+				OR: [{ tidiedAt: null }, { tidiedAt: { lt: cutoff }, updatedAt: { gt: db.userMemory.fields.tidiedAt } }]
+			} satisfies Prisma.UserMemoryWhereInput,
+			orderBy: [{ tidiedAt: { sort: 'asc', nulls: 'first' } }, { userId: 'asc' }],
+			skip,
+			take
+		});
+		for (const row of rows) {
+			if (row.unreadable) continue;
 			const normalized = normalizeStored(row.longTerm);
-			if (normalized && countMarkdownEntries(normalized) > 0) candidates.push(userId);
+			if (normalized && countMarkdownEntries(normalized) > 0) candidates.push(row.userId);
 			if (candidates.length >= limit) break;
 		}
+		if (rows.length < take) break;
 	}
 	return candidates;
 }
