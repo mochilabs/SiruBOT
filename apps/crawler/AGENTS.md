@@ -8,11 +8,10 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/crawle
 - `providers/`: lyrics (LRCLIB, YouTube captions, Netease, Lrcmux, matching), YouTube chapters and suggestions, FlightStats, the raw horoscope. `utils/serveCached.ts` adds the in-memory TTL cache, in-flight de-duplication and circuit breaker; lyrics and the horoscope are not cached here (data-api stores them).
 - Response schemas for callers are in `packages/utils/src/crawlerContract.ts`. Search names and lyrics cache keys are in `lyricsQuery.ts`, shared with data-api: changing `providers/lyricsMatch.ts`, `providers/artistSound.ts`, `lyricsQuery.ts` or `splitNames` (`@sirubot/utils/trackNames`) needs a new `MATCH_RULES_VERSION` in `lyricsQuery.ts`.
 - `sources/`: one `ChartSource` per site (`melon.ts`, `genie.ts`, `apple.ts`), a pure parser plus the page list. `services/chartStore.ts` refreshes them, rejects a result with fewer than 90 songs (the page layout probably changed) and drops a chart older than 24 hours. `routes/charts.ts`: `GET /v1/charts/:id`.
-- `services/trackMatcher.ts` finds each chart song on YouTube through Lavalink REST ahead of time, one search every 5 seconds and only for songs it does not know, and adds the encoded track to the response. Songs without a match are searched again after a day, matches after a week. The matching rules are in `packages/utils/src/chartMatch.ts`; the bot uses the same rules to search for a song that has no match yet.
+- This service never searches YouTube. The bot finds a chart song when somebody plays it and keeps the result in Redis (`apps/bot/src/features/music/application/chartTracks.ts`, rules in `packages/utils/src/chartMatch.ts`).
 - The chart ids, labels and response schema are in `packages/utils/src/charts.ts`, shared with the bot. Adding a chart means one entry there and one source here.
 - The bot calls this service directly (`apps/bot/src/services/crawlerClient.ts`: charts, chapters, suggestions, flight status). data-api calls it for lyrics and the horoscope (`apps/data-api/src/providers/crawlerClient.ts`).
-- Matches are saved in `CRAWLER_DATA_DIR` (`services/matchFile.ts`; default `./data`, `/data` in Docker, which must be a persisted volume). Without it every restart searches about 500 songs again (around 45 minutes). Everything else is in memory: after a restart a chart is missing until its first successful read, and lookup caches and cooldowns are empty.
-- Do not shorten the search interval or search in parallel. The node that plays music searches from the same IP, and about 230 searches in two minutes made YouTube stop answering that IP (2027-01-02).
+- State is in memory only: after a restart a chart is missing until its first successful read, and lookup caches and cooldowns are empty.
 
 ## Rules
 
@@ -21,7 +20,7 @@ Repo-wide rules live in the root `AGENTS.md`. Paths are relative to `apps/crawle
 
 ## Env
 
-- Env schema: `config/env.ts`. The auth key is `CRAWLER_AUTH_KEY ?? AUTH_KEY`; startup fails without one. `CHART_REFRESH_MINUTES` defaults to 60 (minimum 30). `LAVALINK_REST_URL` and `LAVALINK_PASSWORD` turn matching on; the node needs the YouTube plugin. `LYRICS_{LRCLIB,CAPTIONS,NETEASE,LRCMUX}_ENABLED=false` switches a lyrics provider off.
+- Env schema: `config/env.ts`. The auth key is `CRAWLER_AUTH_KEY ?? AUTH_KEY`; startup fails without one. `CHART_REFRESH_MINUTES` defaults to 60 (minimum 30). `LYRICS_{LRCLIB,CAPTIONS,NETEASE,LRCMUX}_ENABLED=false` switches a lyrics provider off.
 - `OUTBOUND_PROXY_URLS` (default `direct`) lists the routes YouTube caption and chapter lookups leave through: `direct` and HTTP proxy URLs, comma-separated. `direct` entries go first, proxies take turns. The pool runs a whole lookup on one route and, on 429, 403 or a bot check (`assertNotBotChecked`), cools that route down for 15 minutes for that kind of lookup only and retries once on the next route; connection errors cool it for 1 minute. Search suggestions stay direct. In production the proxies are a separate WARP egress host set in the stack env (siru_infra); leave it at `direct` locally. `GET /v1/status` shows each route's cooldowns under `outbound`.
 
 ## Run and test

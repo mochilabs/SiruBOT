@@ -628,7 +628,7 @@ This section lists only values that **must match across apps** or are required t
 | `SHARD_SELF_STOP_MS` | bot · shardmanager | Same in both, default 60000. `SHARD_HANDOVER_MS` (shardmanager, default 90000) must be more than 20 s longer |
 | `REDIS_URL` | bot · dashboard · data-api · notifier · shardmanager | Same Redis. Missing or failing mostly falls back to memory (single-process assumption); the shardmanager then waits out its startup grace after every restart |
 | `DISCORD_TOKEN` | bot · shardmanager | Same bot token |
-| `LAVALINK_HOSTS` / `LAVALINK_REST_URL` · `LAVALINK_PASSWORD` | bot / data-api · crawler | Same Lavalink. The bot zod-parses the `id_host_port[_password]` list and stops booting on failure |
+| `LAVALINK_HOSTS` / `LAVALINK_REST_URL` · `LAVALINK_PASSWORD` | bot / data-api | Same Lavalink. The bot zod-parses the `id_host_port[_password]` list and stops booting on failure |
 | `OPENAI_COMPATIBLE_API_URL` · `OPENAI_API_KEY` | bot · data-api | Bot: AI chat (`CHAT_MODEL`) and the emoji maker's prompt translation and image reading. data-api: translation, memory tidy, command drafts |
 | `SIRU_MOJI_URL` · `SIRU_MOJI_AUTH_KEY` | bot | Emoji maker side server. The key (fallback `AUTH_KEY`) must equal siru_moji's `MOJI_AUTH_KEY` (`apps/bot/.env.example`). Without the URL, `/이모지만들기` is off |
 | `NOTIFIER_PANEL_LYRICS` | bot, dashboard | Synced lyrics on the pinned panel, and on a normal player card while a listener has turned them on from 더 보기. On by default (`false` turns both off for every server); each server can toggle the pinned panel (`Guild.panelLyrics`, default on) in `/설정` or the dashboard. Same value in both apps. Needs `DATA_API_URL`. Has nothing to do with `apps/notifier` |
