@@ -68,6 +68,16 @@ describe("player command route — filter actions", () => {
     });
   });
 
+  it("filter-spatial은 고른 값만 전달하고 모르는 소리나 빈 값은 거절해요", async () => {
+    const send = (body: unknown) => POST(makeReq(body), { params: Promise.resolve({ id: guildId }) });
+    expect((await send({ action: "filter-spatial", spatial: { enabled: true, sound: "aura" } })).status).toBe(200);
+    expect(controlMock.mock.calls[0]?.[3]).toMatchObject({ spatial: { enabled: true, sound: "aura" } });
+    expect((await send({ action: "filter-spatial" })).status).toBe(400);
+    expect((await send({ action: "filter-spatial", spatial: {} })).status).toBe(400);
+    expect((await send({ action: "filter-spatial", spatial: { sound: "nope" } })).status).toBe(400);
+    expect(controlMock).toHaveBeenCalledOnce();
+  });
+
   it("filter-eq는 10개의 유한한 숫자 배열만 허용해요", async () => {
     const badRes = await POST(makeReq({ action: "filter-eq", bands: [0, 1] }), {
       params: Promise.resolve({ id: guildId }),

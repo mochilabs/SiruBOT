@@ -97,6 +97,7 @@ describe('playerWeb request contracts', () => {
 			'filter-eq' as const,
 			'filter-preset-builtin' as const,
 			'filter-preset-user' as const,
+			'filter-spatial' as const,
 			'filter-reset' as const
 		]) {
 			expect(playerWebControlActionSchema.safeParse(action).success).toBe(true);
@@ -124,6 +125,14 @@ describe('playerWeb request contracts', () => {
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-jump' }).success).toBe(false);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1 }).success).toBe(false);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'queue-move', from: 1, to: 1 }).success).toBe(false);
+
+		const spatial = (change: unknown) =>
+			playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-spatial', spatial: change }).success;
+		expect(spatial({ enabled: true, sound: 'aura' })).toBe(true);
+		expect(spatial({ level: 'strong' })).toBe(true);
+		expect(spatial({})).toBe(false);
+		expect(spatial({ sound: 'unknown' })).toBe(false);
+		expect(spatial(undefined)).toBe(false);
 
 		const bands = Array(10).fill(0);
 		expect(playerWebControlRequestSchema.safeParse({ ...VALID_BASE, kind: 'control', action: 'filter-toggles', toggles: ['8d'] }).success).toBe(

@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { EQ_BAND_COUNT, EQ_PRESET_MAX_PER_USER, EQ_PRESET_NAME_MAX_LENGTH, eqPresetNameSchema, userEqPresetSchema } from './audioFilters.js';
+import {
+	EQ_BAND_COUNT,
+	EQ_PRESET_MAX_PER_USER,
+	EQ_PRESET_NAME_MAX_LENGTH,
+	eqPresetNameSchema,
+	userEqPresetSchema,
+	spatialAudioChangeSchema
+} from './audioFilters.js';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from './playerLimits.js';
 import { isPublicHttpUrl } from './publicHost.js';
 import { redisIdSchema } from './redisChannels.js';
@@ -34,6 +41,7 @@ export const playerWebControlActionSchema = z.enum([
 	'filter-eq',
 	'filter-preset-builtin',
 	'filter-preset-user',
+	'filter-spatial',
 	'filter-reset'
 ]);
 export type PlayerWebControlAction = z.infer<typeof playerWebControlActionSchema>;
@@ -138,6 +146,7 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('filter-eq'), bands: rawEqBandsSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-preset-builtin'), presetId: eqPresetNameSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-preset-user'), presetId: z.string().uuid() }),
+	z.object({ ...controlBase, action: z.literal('filter-spatial'), spatial: spatialAudioChangeSchema }),
 	z.object({ ...controlBase, action: z.literal('filter-reset') })
 ]);
 export type PlayerWebControlRequest = z.infer<typeof playerWebControlRequestSchema>;

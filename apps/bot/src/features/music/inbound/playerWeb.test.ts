@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
 import { PermissionsBitField } from 'discord.js';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { MixerRequestError } from '../lavalink/mixerProtocol.ts';
 
 import { AppError } from '../../../lib/appError.ts';
 import { commandLabel } from '../../../lib/commandMention.ts';
@@ -312,6 +313,26 @@ describe('web player permissions', () => {
 			expect(queueControl.remove).toHaveBeenCalledWith(expect.anything(), 1, { source: 'playerWeb', uid: 'uid-b' });
 			expect(queueControl.move).toHaveBeenCalledWith(expect.anything(), 2, 1, { source: 'playerWeb', uid: 'uid-c', toUid: 'uid-b' });
 			expect(skipNow).toHaveBeenCalledWith(expect.anything(), { to: 2, uid: 'uid-b' });
+		});
+
+		it('공간 음향 변경을 넘기고, 음악 서버가 지원하지 않으면 이유를 알려 줘요', async () => {
+			const setSpatial = vi.fn().mockResolvedValue({});
+			Object.assign(container, { filters: { setSpatial }, logger: { warn: vi.fn() } });
+
+			const applied = await control({ action: 'filter-spatial', spatial: { enabled: true, sound: 'aura' } }, {});
+			expect(applied.response.error).toBeUndefined();
+			expect(setSpatial).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guildId: 'guild', userId: 'user' }), {
+				enabled: true,
+				sound: 'aura'
+			});
+
+			setSpatial.mockRejectedValueOnce(new MixerRequestError(501, 'not supported'));
+			const unsupported = await control({ action: 'filter-spatial', spatial: { enabled: true } }, {});
+			expect(unsupported.response.error).toContain('아직 지원하지 않아요');
+
+			setSpatial.mockRejectedValueOnce(new MixerRequestError(500, 'boom'));
+			const failed = await control({ action: 'filter-spatial', spatial: { enabled: true } }, {});
+			expect(failed.response.error).toContain('잠시 후 다시 시도해 주세요');
 		});
 
 		it('filter 제어 액션들을 container.filters에 위임해요', async () => {

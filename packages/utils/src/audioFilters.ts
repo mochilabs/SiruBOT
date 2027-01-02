@@ -152,7 +152,7 @@ export const SPATIAL_LEVELS = [
 export const SPATIAL_LEVEL_IDS = SPATIAL_LEVELS.map((level) => level.id);
 export type SpatialLevelId = (typeof SPATIAL_LEVELS)[number]['id'];
 
-const spatialAudioSchema = z.object({
+export const spatialAudioSchema = z.object({
 	enabled: z.boolean(),
 	sound: z.enum(SPATIAL_SOUND_IDS),
 	level: z.enum(SPATIAL_LEVEL_IDS)
@@ -161,6 +161,12 @@ const spatialAudioSchema = z.object({
 export type SpatialAudioState = z.infer<typeof spatialAudioSchema>;
 
 export const DEFAULT_SPATIAL_AUDIO: SpatialAudioState = { enabled: false, sound: 'natural', level: 'normal' };
+
+/** What a client may change. An empty change is refused. */
+export const spatialAudioChangeSchema = spatialAudioSchema
+	.partial()
+	.strict()
+	.refine((change) => Object.values(change).some((value) => value !== undefined), { message: '바꿀 공간 음향 값을 지정해 주세요.' });
 
 export function parseSpatialAudio(value: unknown): SpatialAudioState | undefined {
 	return spatialAudioSchema.safeParse(value).data;

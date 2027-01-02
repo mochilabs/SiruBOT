@@ -1,4 +1,4 @@
-import type { UserEqPreset } from "@sirubot/utils/audioFilters";
+import type { SpatialAudioState, UserEqPreset } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction, PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
 import { forwardDataApiDelete, forwardDataApiGet, forwardDataApiPost } from "./client";
@@ -88,6 +88,7 @@ export interface PlayerControlParams {
   toggles?: string[];
   bands?: number[];
   presetId?: string;
+  spatial?: Partial<SpatialAudioState>;
 }
 
 export function requestPlayerControl(
@@ -112,6 +113,7 @@ export function requestPlayerControl(
     ...(extra.toggles !== undefined ? { toggles: extra.toggles } : {}),
     ...(extra.bands !== undefined ? { bands: extra.bands } : {}),
     ...(extra.presetId !== undefined ? { presetId: extra.presetId } : {}),
+    ...(extra.spatial !== undefined ? { spatial: extra.spatial } : {}),
   });
 }
 

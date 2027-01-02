@@ -235,6 +235,31 @@ describe("FilterPanel", () => {
     );
   });
 
+  it("공간 음향 소리를 고르면 바로 켜고, 실패하면 이유를 보여 주고 되돌려요", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const off = { toggles: [], eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreset: null };
+    await renderPanel(makeState(off));
+    expect(findButton("아우라")!.getAttribute("aria-pressed")).toBe("false");
+
+    await act(async () => findButton("아우라")!.click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({
+      action: "filter-spatial",
+      spatial: { enabled: true, sound: "aura" },
+    });
+    expect(findButton("아우라")!.getAttribute("aria-pressed")).toBe("true");
+
+    await renderPanel(makeState({ ...off, spatial: { enabled: true, sound: "aura", level: "normal" } }));
+    expect(host.textContent).toContain("공간 음향 아우라");
+    expect(findButton("초기화")!.disabled).toBe(false);
+
+    fetchMock.mockResolvedValueOnce(Response.json({ error: "지금은 공간 음향을 쓸 수 없어요." }, { status: 503 }));
+    await act(async () => findButton("강하게")!.click());
+    expect(toastMock.error).toHaveBeenCalled();
+    expect(findButton("강하게")!.getAttribute("aria-pressed")).toBe("false");
+    expect(findButton("보통")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("shows 수정됨 badge when a preset is edited via keyboard slider change", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);

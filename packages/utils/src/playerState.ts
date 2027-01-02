@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EQ_BAND_COUNT, EQ_PRESET_NAME_MAX_LENGTH } from './audioFilters.js';
+import { EQ_BAND_COUNT, EQ_PRESET_NAME_MAX_LENGTH, spatialAudioSchema } from './audioFilters.js';
 import { REPEAT_MODES } from './guildSettingsContract.js';
 import { redisIdSchema } from './redisChannels.js';
 
@@ -46,7 +46,9 @@ export const playerStateSchema = z.object({
 					name: z.string().min(1).max(EQ_PRESET_NAME_MAX_LENGTH),
 					modified: z.boolean()
 				})
-				.nullable()
+				.nullable(),
+			// A sound this version doesn't know must not drop the whole player state.
+			spatial: spatialAudioSchema.optional().catch(undefined)
 		})
 		.optional(),
 	// Tombstone set when queue ends or player is destroyed; playerHub clears the entry instead of caching.
