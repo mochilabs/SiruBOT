@@ -5,6 +5,7 @@ import {
 	AttachmentBuilder,
 	MessageFlags,
 	type ButtonInteraction,
+	type MenuActionItemInteraction,
 	type MessageComponentInteraction,
 	type ModalBuilder,
 	type RepliableInteraction,
@@ -39,6 +40,9 @@ import { truncateText } from '../../../../lib/text.ts';
 import { josa } from '../../../../lib/josa.ts';
 
 const PREVIEW_TITLES = 3;
+
+type LibraryPress = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'>;
+const isPress = (component: MessageComponentInteraction<'cached'>): component is LibraryPress => component.isButton() || component.isMenuActionItem();
 
 async function addPlaylistQuery(userId: string, name: string, query: string): Promise<string> {
 	await assertSafeMusicUrlTargets(query);
@@ -171,7 +175,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 	};
 	const message = await show();
 
-	async function askForm(button: ButtonInteraction<'cached'>, buildModal: (formId: string) => ModalBuilder) {
+	async function askForm(button: LibraryPress, buildModal: (formId: string) => ModalBuilder) {
 		const formId = libraryId.encode('form', { formId: randomUUID() });
 		await button.showModal(buildModal(formId));
 		const submitted = await button
@@ -181,7 +185,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		return submitted;
 	}
 
-	async function jumpPage(button: ButtonInteraction<'cached'>, session: ComponentSession) {
+	async function jumpPage(button: LibraryPress, session: ComponentSession) {
 		const opened = state;
 		const submitted = await askForm(button, (formId) =>
 			pageModal({ formId, fieldId: libraryId.encode('formValue'), page: state.page + 1, pages: shownPages })
@@ -199,7 +203,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		}
 	}
 
-	async function handleImport(button: ButtonInteraction<'cached'>, session: ComponentSession, playlistId?: string) {
+	async function handleImport(button: LibraryPress, session: ComponentSession, playlistId?: string) {
 		const submitted = await askForm(button, (formId) => playlistImportModal(formId, playlistId !== undefined));
 		if (!submitted) return;
 		let outcome: string;
@@ -218,7 +222,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		if (!shown) await submitted.followUp({ components: [notice(outcome)], flags: [MessageFlags.Ephemeral, MessageFlags.IsComponentsV2] });
 	}
 
-	async function handleModal(button: ButtonInteraction<'cached'>, session: ComponentSession, create: boolean, playlistId?: string) {
+	async function handleModal(button: LibraryPress, session: ComponentSession, create: boolean, playlistId?: string) {
 		const submitted = await askForm(button, create ? playlistCreateModal : playlistAddModal);
 		if (!submitted) return;
 		try {
@@ -246,7 +250,7 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		}
 	}
 
-	async function play(component: ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>, query: string) {
+	async function play(component: LibraryPress | StringSelectMenuInteraction<'cached'>, query: string) {
 		try {
 			await requestPlay(component, { query });
 		} catch (error) {
@@ -266,22 +270,22 @@ export async function openPlaylistPanel(interaction: RepliableInteraction<'cache
 		}
 		const action = decodeOwn(component.customId)?.action;
 		// 입력창을 그냥 닫으면 알 수 없어서, 기다리는 동안 다른 버튼을 막지 않아요.
-		if (action === 'page' && component.isButton()) {
+		if (action === 'page' && isPress(component)) {
 			await jumpPage(component, session);
 			return;
 		}
 		busy = true;
 		try {
-			if ((action === 'create' || action === 'add') && component.isButton()) {
+			if ((action === 'create' || action === 'add') && isPress(component)) {
 				await handleModal(component, session, action === 'create', state.kind === 'list' ? undefined : state.playlistId);
 				return;
 			}
-			if (action === 'import' && component.isButton()) {
+			if (action === 'import' && isPress(component)) {
 				await handleImport(component, session, state.kind === 'list' ? undefined : state.playlistId);
 				return;
 			}
 			if (action === 'play' && state.kind !== 'list') {
-				await play(component as ButtonInteraction<'cached'>, savedPlaylistQuery(state.playlistId));
+				await play(component as LibraryPress, savedPlaylistQuery(state.playlistId));
 				return;
 			}
 			if (action === 'playTrack' && component.isStringSelectMenu()) {

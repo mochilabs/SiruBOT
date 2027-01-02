@@ -10,16 +10,24 @@ import {
 	VERIFY_METHODS,
 	VERIFY_MIN_DAYS
 } from '@sirubot/utils/security';
-import type { ButtonInteraction, ChannelSelectMenuInteraction, RoleSelectMenuInteraction, StringSelectMenuInteraction } from 'discord.js';
+import type {
+	ButtonInteraction,
+	MenuActionItemInteraction,
+	ChannelSelectMenuInteraction,
+	RoleSelectMenuInteraction,
+	StringSelectMenuInteraction
+} from 'discord.js';
 import { assertCanManageGuild } from '../../../../lib/manageGuild.ts';
 import { settingsPageOf } from '../../../music/index.ts';
 import { securitySettingsId } from '../customIds.ts';
 import { showSecurity, type SecurityChange } from '../settingsScreen.ts';
 import { messageModal, trapPickView } from '../views/securitySettings.ts';
 
-type AnyInteraction = ButtonInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | StringSelectMenuInteraction;
+type AnyInteraction =
+	ButtonInteraction | MenuActionItemInteraction | ChannelSelectMenuInteraction | RoleSelectMenuInteraction | StringSelectMenuInteraction;
 type SettingsInteraction =
 	| ButtonInteraction<'cached'>
+	| MenuActionItemInteraction<'cached'>
 	| RoleSelectMenuInteraction<'cached'>
 	| ChannelSelectMenuInteraction<'cached'>
 	| StringSelectMenuInteraction<'cached'>;
@@ -56,7 +64,7 @@ export class SecuritySettingsHandler extends InteractionHandler {
 	}
 
 	private value(interaction: SettingsInteraction): string | undefined {
-		return interaction.isButton() ? undefined : interaction.values[0];
+		return 'values' in interaction ? interaction.values[0] : undefined;
 	}
 
 	private change(interaction: SettingsInteraction, step: Step): SecurityChange {

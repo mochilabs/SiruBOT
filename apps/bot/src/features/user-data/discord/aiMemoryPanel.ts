@@ -7,9 +7,12 @@ import {
 	MessageFlags,
 	StringSelectMenuBuilder,
 	type ButtonInteraction,
+	type MenuActionItemInteraction,
+	type OverflowMenuBuilder,
 	type RepliableInteraction,
 	type StringSelectMenuInteraction
 } from 'discord.js';
+import { overflowMenu } from '../../../lib/overflowMenu.ts';
 import { confirmInFollowUp } from '../../../lib/confirmation.ts';
 import { createComponentSession, type ComponentSession } from '../../../lib/componentSession.ts';
 import type { AppLogger } from '../../../lib/appLogger.ts';
@@ -83,12 +86,12 @@ function panelView(state: PanelState, banner?: string) {
 		);
 	}
 	view.addActionRowComponents(
-		new ActionRowBuilder<ButtonBuilder>().addComponents(
+		new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(
 			new ButtonBuilder()
 				.setCustomId(TOGGLE_ID)
 				.setLabel(optedOut ? 'AI 기억 켜기' : 'AI 기억 끄기')
 				.setStyle(ButtonStyle.Secondary),
-			new ButtonBuilder().setCustomId(CLEAR_ID).setLabel('모두 지우기').setStyle(ButtonStyle.Danger)
+			overflowMenu({ items: [{ label: '기억 모두 지우기', icon: emoji('trash'), danger: true, to: { customId: CLEAR_ID } }] })
 		)
 	);
 	return view;
@@ -117,7 +120,7 @@ export async function showAiMemoryPanel(interaction: RepliableInteraction, deps:
 		await interaction.editReply({ components: [panelView(state, banner)], flags, allowedMentions: { parse: [] } });
 	};
 
-	createComponentSession<ButtonInteraction | StringSelectMenuInteraction>(message, {
+	createComponentSession<ButtonInteraction | MenuActionItemInteraction | StringSelectMenuInteraction>(message, {
 		owner: { userId },
 		time: SESSION_TIME_MS,
 		idle: SESSION_IDLE_MS,

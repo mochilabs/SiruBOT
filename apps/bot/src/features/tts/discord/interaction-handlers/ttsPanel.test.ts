@@ -41,7 +41,7 @@ describe('tts custom id round trips', () => {
 		});
 		const claimed = [...ids(panel.toJSON()), ...ids(server.toJSON())].map((id) => claims(id));
 		expect(claimed.every((entry) => (entry.button === null) !== (entry.select === null))).toBe(true);
-		expect(claimed[3]!.button).toEqual({ action: 'toggle', lang: 'ja' });
+		expect(claimed[2]!.button).toEqual({ action: 'toggle', lang: 'ja' });
 		expect(claims('tts:panel:toggle:ja').button).toBeNull();
 	});
 

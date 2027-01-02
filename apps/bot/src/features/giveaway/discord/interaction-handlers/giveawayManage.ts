@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type MenuActionItemInteraction, type StringSelectMenuInteraction } from 'discord.js';
 import { AppError } from '../../../../lib/appError.ts';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { assertCanManageGuild, canManageGuild, missingPermissionMessage } from '../../../../lib/manageGuild.ts';
@@ -13,7 +13,7 @@ import { showGiveawayDetail, showGiveawayList } from '../giveawayPanel.ts';
 import { askGiveawayDraft, openGiveawayDraft } from '../giveawaySetupSession.ts';
 import { giveawayCloseConfirmation, giveawayRerollModal, REROLL_COUNT_FIELD } from '../views/giveawayManageView.ts';
 
-type ManageInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+type ManageInteraction = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 type ParsedId = NonNullable<ReturnType<typeof giveawayManageId.decode>>;
 
 const FORM_MS = 5 * 60_000;
@@ -21,7 +21,7 @@ const GONE = `${emoji('info')} 이미 지워졌거나 끝난 나눔이에요.`;
 
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
 export class GiveawayManageHandler extends InteractionHandler {
-	public override parse(interaction: ButtonInteraction | StringSelectMenuInteraction) {
+	public override parse(interaction: ButtonInteraction | MenuActionItemInteraction | StringSelectMenuInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const id = giveawayManageId.decode(interaction.customId);
 		return id ? this.some(id) : this.none();

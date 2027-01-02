@@ -29,8 +29,11 @@ interface PlainComponent {
 	style?: number;
 	custom_id?: string;
 	options?: Array<{ label: string; value: string; description?: string; default?: boolean }>;
+	groups?: { components: PlainComponent[] }[];
 	components?: PlainComponent[];
 }
+
+const menuItems = (row: PlainComponent[]) => row.at(-1)!.groups!.flatMap((group) => group.components);
 
 type PanelInput = Omit<TtsPanelProps, 'channelActive' | 'canManageServer' | 'canMakeVoice'> & Partial<TtsPanelProps>;
 
@@ -49,41 +52,38 @@ function rowsOf(json: PlainComponent): PlainComponent[][] {
 describe('ttsPanelView', () => {
 	it('꺼져 있으면 켜기 버튼이 나오고, 바꾼 값이 없으면 되돌리기를 숨겨요', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko' });
-		const [langRow, selectRow, channelRow, actionRow, ...rest] = rowsOf(json);
+		const [langRow, selectRow, actionRow, ...rest] = rowsOf(json);
 
 		expect(langRow[0].custom_id).toBe(ttsId.encode('lang', { lang: 'ko' }));
 		expect(langRow[0].options?.find((option) => option.default)?.value).toBe('ko');
 		expect(selectRow[0].custom_id).toBe(ttsId.encode('voice', { lang: 'ko' }));
-		expect(channelRow[0].custom_id).toBe(ttsId.encode('channel', { lang: 'ko' }));
 		expect(rest).toEqual([]);
 		expect(actionRow[0]).toMatchObject({
 			custom_id: ttsId.encode('toggle', { lang: 'ko' }),
 			label: '읽어주기 켜기',
-			style: ButtonStyle.Secondary
+			style: ButtonStyle.Primary
 		});
-		expect(actionRow.slice(1).map((item) => item.label)).toEqual(['발음 사전']);
+		expect(menuItems(actionRow).map((item) => item.label)).toEqual(['발음 사전', '왼쪽', '가운데 (지금)', '오른쪽']);
 	});
 
 	it('켜져 있고 값을 바꿨으면 끄기와 되돌리기를 보여줘요', () => {
 		const json = panelJson({ preset: { enabled: true, voice: 'edge:ko-1', channel: 'left' }, voices: [], serviceReady: true, lang: 'ko' });
-		const actionRow = rowsOf(json)[3]!;
-		expect(actionRow.slice(0, 2).map((item) => [item.label, item.style])).toEqual([
-			['읽어주기 끄기', ButtonStyle.Secondary],
-			['기본값으로 되돌리기', ButtonStyle.Secondary]
-		]);
+		const actionRow = rowsOf(json)[2]!;
+		expect(actionRow[0]).toMatchObject({ label: '읽어주기 끄기', style: ButtonStyle.Secondary });
+		expect(menuItems(actionRow).map((item) => item.label)).toContain('기본값으로 되돌리기');
 	});
 
 	it('서버 읽어주기 설정은 관리자에게만 보이고, 채널이 꺼져 있으면 누가 켤 수 있는지 알려줘요', () => {
 		const props = { preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ko', channelActive: false };
 		const member = panelJson(props);
-		expect(rowsOf(member)[3]!.map((item) => item.label)).not.toContain('서버 읽어주기 설정');
+		expect(menuItems(rowsOf(member)[2]!).map((item) => item.label)).not.toContain('서버 읽어주기 설정');
 		expect(textsOf(member).join()).toContain('서버 관리자가 켤 수 있어요');
 		const manager = panelJson({ ...props, canManageServer: true });
-		expect(rowsOf(manager)[3]!.map((item) => item.label)).toContain('서버 읽어주기 설정');
+		expect(menuItems(rowsOf(manager)[2]!).map((item) => item.label)).toContain('서버 읽어주기 설정');
 		expect(textsOf(manager).join()).toContain('서버 읽어주기 설정에서 켤 수 있어요');
 	});
 
-	it('목소리를 만들 수 있으면 버튼이 나오고, 다섯 개가 다 나와도 한 줄에 들어가요', () => {
+	it('목소리를 만들 수 있으면 버튼이 나오고, 덜 쓰는 동작은 메뉴에 모아요', () => {
 		const json = panelJson({
 			preset: { enabled: true, voice: 'lab:01', channel: 'left' },
 			voices: [voice('lab:01', '새벽 *라디오*', 'voxcpm2')],
@@ -92,15 +92,17 @@ describe('ttsPanelView', () => {
 			canMakeVoice: true,
 			canManageServer: true
 		});
-		const actions = rowsOf(json)[3]!;
-		expect(actions.map((item) => item.label)).toEqual([
-			'읽어주기 끄기',
-			'기본값으로 되돌리기',
-			'목소리 만들기',
+		const actions = rowsOf(json)[2]!;
+		expect(actions.map((item) => item.label)).toEqual(['읽어주기 끄기', '목소리 만들기', undefined]);
+		expect(actions[1]!.custom_id).toBe(voiceLabId.encode('list'));
+		expect(menuItems(actions).map((item) => item.label)).toEqual([
 			'발음 사전',
-			'서버 읽어주기 설정'
+			'서버 읽어주기 설정',
+			'기본값으로 되돌리기',
+			'왼쪽 (지금)',
+			'가운데',
+			'오른쪽'
 		]);
-		expect(actions[2]!.custom_id).toBe(voiceLabId.encode('list'));
 		expect(textsOf(json).join()).toContain('새벽 \\*라디오\\* (내가 만든 목소리)');
 		expect(rowsOf(json)[1]![0]!.options![1]).toMatchObject({ label: '새벽 *라디오*', description: '내가 만든 목소리', default: true });
 	});
@@ -210,11 +212,13 @@ describe('customId 계약', () => {
 		const json = panelJson({ preset: DEFAULT_PRESET, voices: [], serviceReady: true, lang: 'ja' });
 		const customIds = rowsOf(json)
 			.flat()
+			.flatMap((component) => component.groups?.flatMap((group) => group.components) ?? [component])
 			.map((component) => component.custom_id ?? '');
 
 		expect(customIds.map((customId) => ttsId.decode(customId))).toEqual([
-			...['lang', 'voice', 'channel', 'toggle'].map((action) => ({ action, lang: 'ja' })),
-			{ action: 'dictionary' }
+			...['lang', 'voice', 'toggle'].map((action) => ({ action, lang: 'ja' })),
+			{ action: 'dictionary' },
+			...['left', 'both', 'right'].map((side) => ({ action: 'channel', lang: 'ja', side }))
 		]);
 	});
 });

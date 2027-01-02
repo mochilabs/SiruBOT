@@ -12,8 +12,10 @@ import {
 	TextDisplayBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
+import { overflowMenu } from '../../../../lib/overflowMenu.ts';
 import type { ConfirmOptions } from '../../../../lib/confirmation.ts';
 import { clipChoiceName } from '../../../../lib/autocomplete.ts';
 import { notice } from '../../../../lib/notice.ts';
@@ -25,7 +27,8 @@ export const REROLL_COUNT_FIELD = 'count';
 const unix = (date: Date) => Math.floor(date.getTime() / 1000);
 const lines = (...parts: Array<string | null | undefined>) => parts.filter(Boolean).join('\n');
 const button = (customId: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
-const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+const row = (...buttons: Array<ButtonBuilder | OverflowMenuBuilder>) =>
+	new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(buttons);
 const message = (view: ContainerBuilder) => ({
 	flags: MessageFlags.IsComponentsV2 as const,
 	components: [view],
@@ -87,8 +90,17 @@ export function giveawayDetailView(giveaway: GiveawayDetail, feedback?: string) 
 			running
 				? row(
 						button(giveawayManageId.encode('end', { id }), '지금 마감', ButtonStyle.Primary),
-						button(giveawayManageId.encode('cancel', { id }), '나눔 취소', ButtonStyle.Danger),
-						back
+						back,
+						overflowMenu({
+							items: [
+								{
+									label: '나눔 취소',
+									icon: emoji('trash'),
+									danger: true,
+									to: { customId: giveawayManageId.encode('cancel', { id }) }
+								}
+							]
+						})
 					)
 				: row(button(giveawayManageId.encode('reroll', { id }), '당첨자 다시 뽑기', ButtonStyle.Primary), back)
 		)

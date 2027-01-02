@@ -4,7 +4,8 @@ import {
 	ButtonStyle,
 	StringSelectMenuBuilder,
 	StringSelectMenuOptionBuilder,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
 import { createContainer, emoji } from '@sirubot/utils';
 import type { TtsVoice } from '../../application/ttsService.ts';
@@ -13,6 +14,7 @@ import { isLabVoiceId } from '../../application/voiceLabClient.ts';
 import { ttsId, voiceLabId, type TtsServerOrigin } from '../customIds.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
 import { truncateText } from '../../../../lib/text.ts';
+import { overflowMenu, type MenuItem } from '../../../../lib/overflowMenu.ts';
 import { onOff } from '../../../../lib/onOff.ts';
 
 export const TTS_PANEL_LANGUAGES: ReadonlyArray<{ code: string; label: string }> = [
@@ -46,25 +48,7 @@ export interface TtsPanelProps {
 	canManageServer: boolean;
 }
 
-const CHANNEL_LABELS: Record<TtsChannel, { label: string; description: string }> = {
-	left: { label: '왼쪽', description: '왼쪽 스피커로만 들려요' },
-	both: { label: '가운데', description: '양쪽 스피커로 똑같이 들려요' },
-	right: { label: '오른쪽', description: '오른쪽 스피커로만 들려요' }
-};
-
-function channelLabel(channel: TtsChannel): string {
-	return CHANNEL_LABELS[channel].label;
-}
-
-export function buildChannelOptions(preset: TtsUserPreset): StringSelectMenuOptionBuilder[] {
-	return (Object.keys(CHANNEL_LABELS) as TtsChannel[]).map((channel) =>
-		new StringSelectMenuOptionBuilder()
-			.setLabel(CHANNEL_LABELS[channel].label)
-			.setValue(channel)
-			.setDescription(CHANNEL_LABELS[channel].description)
-			.setDefault(preset.channel === channel)
-	);
-}
+const CHANNEL_LABELS: Record<TtsChannel, string> = { left: '왼쪽', both: '가운데', right: '오른쪽' };
 
 const LAB_VOICE = '내가 만든 목소리';
 
@@ -122,7 +106,7 @@ export function buildVoiceOptions(preset: TtsUserPreset, voices: TtsVoice[]): St
 	return options;
 }
 
-type Control = ButtonBuilder | StringSelectMenuBuilder;
+type Control = ButtonBuilder | StringSelectMenuBuilder | OverflowMenuBuilder;
 const row = (...components: Control[]) => new ActionRowBuilder<Control>().addComponents(components);
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
 	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
@@ -145,21 +129,31 @@ export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang,
 		`**내 채팅 읽어주기**: ${onOff(preset.enabled)}`,
 		`**목소리**: ${voiceLabel(preset, voices)}`,
 		selectedCredit ? `-# ${truncateText(selectedCredit, 120)}` : null,
-		`**위치**: ${channelLabel(preset.channel)}`,
+		`**위치**: ${CHANNEL_LABELS[preset.channel]}`,
 		`**이 채널에서 읽어주기**: ${onOff(channelActive)}`,
 		`-# ${channelHint(preset, channelActive, canManageServer)}`,
 		serviceReady ? null : '-# 채팅 읽어주기를 아직 쓸 수 없어요. 봇 운영자에게 문의해 주세요.'
 	];
 
-	const actions = [
-		button(ttsId.encode('toggle', { lang: panelLang }), preset.enabled ? '읽어주기 끄기' : '읽어주기 켜기').setStyle(ButtonStyle.Secondary)
+	const actions: Control[] = [
+		button(
+			ttsId.encode('toggle', { lang: panelLang }),
+			preset.enabled ? '읽어주기 끄기' : '읽어주기 켜기',
+			preset.enabled ? ButtonStyle.Secondary : ButtonStyle.Primary
+		)
 	];
+	if (canMakeVoice) actions.push(button(voiceLabId.encode('list'), '목소리 만들기'));
+	const sides = (['left', 'both', 'right'] as const).map((side) => ({
+		label: preset.channel === side ? `${CHANNEL_LABELS[side]} (지금)` : CHANNEL_LABELS[side],
+		disabled: preset.channel === side,
+		to: { customId: ttsId.encode('channel', { lang: panelLang, side }) }
+	}));
+	const more: MenuItem[] = [{ label: '발음 사전', icon: emoji('clipboard'), to: { customId: ttsId.encode('dictionary') } }];
+	if (canManageServer) more.push({ label: '서버 읽어주기 설정', icon: emoji('tools'), to: { customId: ttsId.encode('server') } });
 	if (preset.voice !== null || preset.channel !== 'both') {
-		actions.push(button(ttsId.encode('reset', { lang: panelLang }), '기본값으로 되돌리기').setEmoji(emoji('repeat')));
+		more.push({ label: '기본값으로 되돌리기', icon: emoji('repeat'), to: { customId: ttsId.encode('reset', { lang: panelLang }) } });
 	}
-	if (canMakeVoice) actions.push(button(voiceLabId.encode('list'), '목소리 만들기', ButtonStyle.Primary).setEmoji(emoji('mic')));
-	actions.push(button(ttsId.encode('dictionary'), '발음 사전').setEmoji(emoji('clipboard')));
-	if (canManageServer) actions.push(button(ttsId.encode('server'), '서버 읽어주기 설정').setEmoji(emoji('tools')));
+	actions.push(overflowMenu({ items: more }, { title: '들릴 위치', items: sides }));
 
 	return createContainer()
 		.addTextDisplayComponents((text) => text.setContent(lines.filter((line) => line !== null).join('\n')))
@@ -168,19 +162,15 @@ export function ttsPanelView({ preset, voices, canMakeVoice, serviceReady, lang,
 				new StringSelectMenuBuilder()
 					.setCustomId(ttsId.encode('lang', { lang: panelLang }))
 					.setPlaceholder('음성 목록의 언어를 골라요')
-					.addOptions(TTS_PANEL_LANGUAGES.map(({ code, label }) => ({ label, value: code, default: code === panelLang })))
+					.addOptions(
+						TTS_PANEL_LANGUAGES.map(({ code, label }) => ({ label: `${label} 목소리`, value: code, default: code === panelLang }))
+					)
 			),
 			row(
 				new StringSelectMenuBuilder()
 					.setCustomId(ttsId.encode('voice', { lang: panelLang }))
 					.setPlaceholder('읽어 줄 목소리를 골라요')
 					.addOptions(buildVoiceOptions(preset, voices))
-			),
-			row(
-				new StringSelectMenuBuilder()
-					.setCustomId(ttsId.encode('channel', { lang: panelLang }))
-					.setPlaceholder('들릴 위치를 골라요')
-					.addOptions(buildChannelOptions(preset))
 			),
 			row(...actions)
 		);

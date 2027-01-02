@@ -190,7 +190,7 @@ container.addCollapsibleComponents(more);
 
 ## Overflow Menu (type 25) and Menu Action Item (type 26), December 2026
 
-A `⋯` button that opens a list of actions. Sits in an Action Row beside buttons, or as a Section accessory.
+A `⋯` button that opens a list of actions. Build it with `overflowMenu` (`apps/bot/src/lib/overflowMenu.ts`). Sits in an Action Row beside buttons, or as a Section accessory.
 
 - 1–8 groups (`setLabel` optional, 80 characters), 8 items at most across all groups.
 - Item: `setLabel` (80), `setDescription` (100), `setEmoji`, `setDisabled`, `setStyle(MenuActionItemStyle)`: Default, Danger or Link. Link items take `setURL` and send no interaction; the others need `setCustomId`.

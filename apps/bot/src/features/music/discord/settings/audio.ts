@@ -41,7 +41,7 @@ export const audioActions = {
 					.setMaxValues(1)
 					.addOptions(
 						TRANSITION_MODES.map((value) => ({
-							label: TRANSITION_LABELS[value],
+							label: `곡 전환: ${TRANSITION_LABELS[value]}`,
 							value,
 							description: TRANSITION_DESCRIPTIONS[value],
 							default: transitionMode(guild) === value

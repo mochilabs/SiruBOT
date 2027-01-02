@@ -203,11 +203,11 @@ describe('controllerView action rows', () => {
 		expect(labels({})).toEqual([
 			'가사',
 			'담기',
-			'추천 곡',
-			'플레이리스트',
 			'필터',
 			'볼륨',
+			'추천 곡',
 			'최근 곡',
+			'플레이리스트',
 			'시간 이동',
 			'섞기',
 			'반복 꺼짐',

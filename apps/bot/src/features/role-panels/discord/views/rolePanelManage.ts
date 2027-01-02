@@ -7,8 +7,10 @@ import {
 	ChannelSelectMenuBuilder,
 	ChannelType,
 	StringSelectMenuBuilder,
-	type ContainerBuilder
+	type ContainerBuilder,
+	type OverflowMenuBuilder
 } from 'discord.js';
+import { overflowMenu } from '../../../../lib/overflowMenu.ts';
 import { dashboardButton } from '../../../../lib/dashboardLink.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
@@ -20,7 +22,8 @@ const SELECT_MAX = 25;
 export type ManagedPanel = RolePanel & { buttons: RolePanelButton[] };
 
 const lines = (...parts: Array<string | null | undefined>) => parts.filter(Boolean).join('\n');
-const buttons = (...items: Array<ButtonBuilder | null>) => new ActionRowBuilder<ButtonBuilder>().addComponents(items.filter((item) => item !== null));
+const buttons = (...items: Array<ButtonBuilder | OverflowMenuBuilder | null>) =>
+	new ActionRowBuilder<ButtonBuilder | OverflowMenuBuilder>().addComponents(items.filter((item) => item !== null));
 const location = (panel: ManagedPanel) => (panel.channelId ? `<#${panel.channelId}>에 올림` : '아직 안 올림');
 
 export function rolePanelListView(guildId: string, panels: ManagedPanel[], feedback?: string): ContainerBuilder {
@@ -85,11 +88,17 @@ export function rolePanelDetailView({ panel, targetChannelId, currentChannelId, 
 					.setLabel('올리기')
 					.setEmoji(emoji('pin'))
 					.setStyle(ButtonStyle.Primary),
-				new ButtonBuilder()
-					.setCustomId(rolePanelManageId.encode('delete', { panelId: panel.id }))
-					.setLabel('지우기')
-					.setStyle(ButtonStyle.Danger),
-				new ButtonBuilder().setCustomId(rolePanelManageId.encode('list')).setLabel('목록으로').setStyle(ButtonStyle.Secondary)
+				new ButtonBuilder().setCustomId(rolePanelManageId.encode('list')).setLabel('목록으로').setStyle(ButtonStyle.Secondary),
+				overflowMenu({
+					items: [
+						{
+							label: '지우기',
+							icon: emoji('trash'),
+							danger: true,
+							to: { customId: rolePanelManageId.encode('delete', { panelId: panel.id }) }
+						}
+					]
+				})
 			)
 		);
 }

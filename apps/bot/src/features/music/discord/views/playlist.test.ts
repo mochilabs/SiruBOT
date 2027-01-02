@@ -100,16 +100,24 @@ describe('플레이리스트 Components V2 보관함', () => {
 
 describe('링크로 가져오기 화면', () => {
 	const rows = (json: unknown) =>
-		(json as { components: { type: number; components?: { custom_id?: string }[] }[] }).components
+		(
+			json as { components: { type: number; components?: { custom_id?: string; groups?: { components: { custom_id: string }[] }[] }[] }[] }
+		).components
 			.filter((row) => row.type === 1)
-			.map((row) => row.components!.map((item) => libraryId.decode(item.custom_id!)?.action));
+			.map((row) =>
+				row.components!.map((item) =>
+					item.groups
+						? item.groups.flatMap((group) => group.components.map((entry) => libraryId.decode(entry.custom_id)?.action))
+						: libraryId.decode(item.custom_id!)?.action
+				)
+			);
 
 	it('보관함과 목록 화면의 기존 버튼 줄에 들어가고 한 줄 5개를 넘지 않아요', () => {
 		const list = playlistLibraryView('s', { kind: 'list', page: 0 }, playlists.slice(0, 2) as Lists, null).toJSON();
-		expect(rows(list)).toEqual([['create', 'import'], ['open']]);
+		expect(rows(list)).toEqual([['create', ['import']], ['open']]);
 		const detail = { playlist: playlists[0], tracks: entries.slice(0, 2) } as unknown as Detail;
 		const tracks = playlistLibraryView('s', { kind: 'tracks', playlistId: 'p0', page: 0 }, playlists as Lists, detail).toJSON();
-		expect(rows(tracks)).toEqual([['play', 'add'], ['playTrack'], ['home', 'import', 'removePick', 'delete']]);
+		expect(rows(tracks)).toEqual([['play', ['add', 'import', 'removePick', 'delete']], ['playTrack'], ['home']]);
 	});
 
 	it('곡 빼기를 누른 화면에서만 고른 곡을 빼요', () => {

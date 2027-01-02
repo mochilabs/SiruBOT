@@ -66,20 +66,20 @@ export function morePanel({ canShuffle, autoplay, repeatMode, liveLyrics }: More
 	const container = createContainer()
 		.addTextDisplayComponents((text) => text.setContent(`### ${emoji('tools')} 더 보기`))
 		.addActionRowComponents(
-			row(open('lyrics'), open('save'), open('recommend')),
-			row(open('playlist'), open('filter'), open('volume')),
-			row(open('recent'), open('seek'), button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle))
+			row(open('lyrics'), open('save'), open('filter')),
+			row(open('volume'), open('recommend'), open('recent')),
+			row(open('playlist'), open('seek'))
 		);
 	addSeparator(container);
+	const toggles = [button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))];
+	if (liveLyrics !== null) toggles.push(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes')));
 	container.addActionRowComponents(
 		row(
-			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode)),
-			button('autoplay', autoplay ? '자동재생 켜짐' : '자동재생 꺼짐', autoplayEmoji(autoplay))
-		)
+			button('shuffle', '섞기', emoji('shuffle')).setDisabled(!canShuffle),
+			button('repeat', REPEAT_LABELS[repeatMode], repeatEmoji(repeatMode))
+		),
+		row(...toggles)
 	);
-	if (liveLyrics !== null) {
-		container.addActionRowComponents(row(button('liveLyrics', liveLyrics ? '실시간 가사 켜짐' : '실시간 가사 꺼짐', emoji('music_notes'))));
-	}
 	return container;
 }
 

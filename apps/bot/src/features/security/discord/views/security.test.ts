@@ -146,7 +146,7 @@ describe('settings screens', () => {
 		expect(JSON.stringify(banConfirmView(ALERT.userId, INCIDENT).toJSON())).toContain(securityId.encode('banYes', { incidentId: INCIDENT }));
 		for (const key of SECURITY_MESSAGE_KEYS) {
 			expect(JSON.stringify(messageModal(key, full).toJSON())).toContain(long.text);
-			messageModal(key, SECURITY_DEFAULTS).toJSON();
+			expect(JSON.stringify(messageModal(key, SECURITY_DEFAULTS).toJSON())).toContain('"type":28');
 		}
 	});
 });

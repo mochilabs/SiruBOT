@@ -5,6 +5,7 @@ import {
 	AttachmentBuilder,
 	MessageFlags,
 	type ButtonInteraction,
+	type MenuActionItemInteraction,
 	type ContainerBuilder,
 	type Message,
 	type ModalSubmitInteraction,
@@ -32,7 +33,7 @@ import {
 	labVoiceView
 } from './views/voiceLabView.ts';
 
-export type LabPress = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
+export type LabPress = ButtonInteraction<'cached'> | MenuActionItemInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 export type LabSubmit = ModalSubmitInteraction<'cached'>;
 type LabInteraction = LabPress | LabSubmit;
 

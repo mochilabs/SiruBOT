@@ -1,6 +1,6 @@
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import { emoji } from '@sirubot/utils';
-import { MessageFlags, type ButtonInteraction } from 'discord.js';
+import { MessageFlags, type ButtonInteraction, type MenuActionItemInteraction } from 'discord.js';
 import { confirmInFollowUp } from '../../../../lib/confirmation.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { pageModal } from '../../../../lib/pageJump.ts';
@@ -10,7 +10,7 @@ import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { requesterIdOf } from '../../lavalink/requester.ts';
 import { openRecommendations } from '../managers/recommendSession.ts';
 import { GUARD_MESSAGES, guardPlayerAccess, replyGuardError } from '../utils/interactionGuards.ts';
-import { redrawQueue, replyNotQueueOwner } from '../utils/queueActions.ts';
+import { redrawQueue, replyNotQueueOwner, type QueuePress } from '../utils/queueActions.ts';
 import { queueScreen } from '../utils/queueScreen.ts';
 import { resolveQueueTrack } from '../utils/queueSelection.ts';
 import { decodeQueueButtonId, queueViewId, type QueueButtonView } from '../utils/queueViewId.ts';
@@ -21,16 +21,17 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 	private readonly mutating = new Set<string>();
 
 	public constructor(ctx: InteractionHandler.LoaderContext, options: InteractionHandler.Options) {
-		super(ctx, { ...options, interactionHandlerType: InteractionHandlerTypes.Button });
+		super(ctx, { ...options, interactionHandlerType: InteractionHandlerTypes.MessageComponent });
 	}
 
-	public override parse(interaction: ButtonInteraction) {
+	/** 버튼과 ⋯ 메뉴의 항목을 함께 받아요. */
+	public override parse(interaction: ButtonInteraction | MenuActionItemInteraction) {
 		if (!interaction.inCachedGuild()) return this.none();
 		const view = decodeQueueButtonId(interaction.customId);
 		return view ? this.some(view) : this.none();
 	}
 
-	public async run(interaction: ButtonInteraction<'cached'>, view: QueueButtonView) {
+	public async run(interaction: QueuePress, view: QueueButtonView) {
 		if (view.ownerId !== interaction.user.id) return replyNotQueueOwner(interaction);
 		const player = this.container.audio.getPlayer(interaction.guildId) as CustomPlayer | undefined;
 		switch (view.action) {
@@ -63,7 +64,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 	}
 
 	private async change(
-		interaction: ButtonInteraction<'cached'>,
+		interaction: QueuePress,
 		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' | 'rmUser' | 'mine' }>,
 		current: CustomPlayer | undefined
 	) {
@@ -83,7 +84,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 	}
 
 	private async applyChange(
-		interaction: ButtonInteraction<'cached'>,
+		interaction: QueuePress,
 		view: Extract<QueueButtonView, { action: 'shuffle' | 'clear' | 'jump' | 'rm' | 'rmUser' | 'mine' }>,
 		player: CustomPlayer
 	) {
@@ -119,7 +120,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		}
 	}
 
-	private async removeUser(interaction: ButtonInteraction<'cached'>, view: { page: number; token: string }, player: CustomPlayer) {
+	private async removeUser(interaction: QueuePress, view: { page: number; token: string }, player: CustomPlayer) {
 		const { index } = resolveQueueTrack(player, view.token);
 		const tracks = getUserQueuedTracks(player);
 		const requesterId = requesterIdOf(tracks[index]);
@@ -139,7 +140,7 @@ export default class QueueViewButtonHandler extends InteractionHandler {
 		await redrawQueue(interaction, player, { page: view.page });
 	}
 
-	private async clear(interaction: ButtonInteraction<'cached'>, player: CustomPlayer) {
+	private async clear(interaction: QueuePress, player: CustomPlayer) {
 		const count = getUserQueuedTracks(player).length;
 		if (count === 0) {
 			await redrawQueue(interaction, player);

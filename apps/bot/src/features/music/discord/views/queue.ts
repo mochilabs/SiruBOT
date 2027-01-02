@@ -7,13 +7,15 @@ import {
 	StringSelectMenuBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	type APISelectMenuOption
+	type APISelectMenuOption,
+	type OverflowMenuBuilder
 } from 'discord.js';
 import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { requesterIdOf } from '../../lavalink/requester.ts';
 import { josa } from '../../../../lib/josa.ts';
 import { listRow } from '../../../../lib/listRow.ts';
+import { overflowMenu, type MenuItem } from '../../../../lib/overflowMenu.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { clampQueuePage, queueViewId } from '../utils/queueViewId.ts';
@@ -28,7 +30,8 @@ export const queuePages = (player: Player | undefined): number =>
 	player ? Math.max(1, Math.ceil(getUserQueuedTracks(player).length / QUEUE_PAGE_SIZE)) : 1;
 export const queuePageOf = (index: number): number => Math.floor(index / QUEUE_PAGE_SIZE) + 1;
 
-const row = <T extends ButtonBuilder | StringSelectMenuBuilder>(...components: T[]) => new ActionRowBuilder<T>().addComponents(components);
+const row = <T extends ButtonBuilder | StringSelectMenuBuilder | OverflowMenuBuilder>(...components: T[]) =>
+	new ActionRowBuilder<T>().addComponents(components);
 const countBy = (tracks: QueueTrack[], requesterId: string) => tracks.filter((track) => requesterIdOf(track as Track) === requesterId).length;
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
 	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
@@ -73,19 +76,28 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
 	container.addTextDisplayComponents((text) => text.setContent([`### ${emoji('queue')} 대기열 목록`, ...lines, `-# ${footer}`].join('\n')));
 
-	const actions = [
-		button(queueViewId.encode('add', { ownerId, page }), '노래 추가', ButtonStyle.Primary).setEmoji(emoji('inbox_tray')),
-		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
-			.setEmoji(emoji('shuffle'))
-			.setDisabled(tracks.length < 2)
+	const removals: MenuItem[] = [
+		{ label: '비우기', icon: emoji('trash'), danger: true, to: { customId: queueViewId.encode('clear', { ownerId, page }) } }
 	];
+	if (countBy(tracks, ownerId) >= 2) {
+		removals.unshift({ label: '내 곡 모두 빼기', icon: emoji('user'), to: { customId: queueViewId.encode('mine', { ownerId, page }) } });
+	}
+	const shuffle = {
+		label: '셔플',
+		icon: emoji('shuffle'),
+		disabled: tracks.length < 2,
+		to: { customId: queueViewId.encode('shuffle', { ownerId, page }) }
+	};
+	const actions = [button(queueViewId.encode('add', { ownerId, page }), '노래 추가', ButtonStyle.Primary).setEmoji(emoji('inbox_tray'))];
+	const menu = overflowMenu({ items: [shuffle, ...removals] });
 	container.addActionRowComponents(
 		listRow({
 			page,
 			pages: totalPages,
 			turnId: (target) => queueViewId.encode('page', { ownerId, page: target }),
 			jumpId: queueViewId.encode('pageOpen', { ownerId, page }),
-			actions
+			actions,
+			menu
 		})
 	);
 
@@ -106,9 +118,6 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 			)
 		);
 	}
-	const removals = [button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)];
-	if (countBy(tracks, ownerId) >= 2) removals.unshift(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기'));
-	container.addActionRowComponents(row(...removals));
 	return container;
 }
 
@@ -148,14 +157,25 @@ export function queueTrackView({ player, index, ownerId }: { player: Player; ind
 	const requesterId = requesterIdOf(track as Track);
 	const removeTheirs =
 		requesterId !== null && requesterId !== ownerId && countBy(tracks, requesterId) >= 2
-			? [button(queueViewId.encode('rmUser', picked), '이 사람 곡 모두 빼기', ButtonStyle.Danger)]
+			? [
+					overflowMenu({
+						items: [
+							{
+								label: '이 사람 곡 모두 빼기',
+								icon: emoji('trash'),
+								danger: true,
+								to: { customId: queueViewId.encode('rmUser', picked) }
+							}
+						]
+					})
+				]
 			: [];
 	return container.addActionRowComponents(
-		row(
+		row<ButtonBuilder | OverflowMenuBuilder>(
 			button(queueViewId.encode('jump', picked), '이 곡부터 재생', ButtonStyle.Primary),
 			button(queueViewId.encode('rm', picked), '빼기'),
-			...removeTheirs,
-			button(queueViewId.encode('page', { ownerId, page: picked.page }), '목록으로')
+			button(queueViewId.encode('page', { ownerId, page: picked.page }), '목록으로'),
+			...removeTheirs
 		)
 	);
 }
