@@ -133,9 +133,9 @@ export class PurgeCommand extends Command {
 			const result = await findMessagesToPurge(
 				async (limit, before) => [...(await channel.messages.fetch({ limit, before })).values()],
 				amount,
-				filter
+				{ ...filter, excludeId: panelMessageId ?? undefined }
 			);
-			const targets = panelMessageId ? result.messages.filter((message) => message.id !== panelMessageId) : result.messages;
+			const targets = result.messages;
 			const found = targets.length;
 			if (found === 0) {
 				await this.show(
