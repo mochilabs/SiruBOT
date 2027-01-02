@@ -55,6 +55,7 @@ describe('링크로 가져오기', () => {
 			playlistImport: { importLink },
 			playlistService: {
 				getOrCreateFavoritesPlaylist: vi.fn(),
+				getPlaylistPreviews: vi.fn(async () => []),
 				getUserPlaylists: vi.fn(async () => playlists),
 				getPlaylistTracks: vi.fn(async () => ({ playlist: playlists[0], tracks: [] }))
 			}
@@ -162,6 +163,7 @@ describe('목록에서 곡 고르기', () => {
 		Object.assign(container, {
 			playlistService: {
 				getOrCreateFavoritesPlaylist: vi.fn(),
+				getPlaylistPreviews: vi.fn(async () => []),
 				getUserPlaylists: vi.fn(async () => [playlist]),
 				getPlaylistById: vi.fn(async () => playlist),
 				getPlaylistTracks: vi.fn(async () => ({ playlist, tracks })),
@@ -205,12 +207,20 @@ describe('대표 그림', () => {
 		const playlist = { id: 'p1', name: '출근길', description: null, _count: { tracks: 7 } };
 		const tracks = Array.from({ length: 7 }, (_, index) => ({
 			id: `e${index}`,
-			track: { title: `곡${index}`, artist: '가수', thumbnail: `https://i.ytimg.com/vi/${index}/hqdefault.jpg`, url: '' }
+			track: {
+				title: `곡${index}`,
+				artist: '가수',
+				source: 'youtube',
+				duration: 60_000,
+				thumbnail: `https://i.ytimg.com/vi/${index}/hqdefault.jpg`,
+				url: ''
+			}
 		}));
 		Object.assign(container, {
 			dataApi: { renderPlaylistCover },
 			playlistService: {
 				getOrCreateFavoritesPlaylist: vi.fn(),
+				getPlaylistPreviews: vi.fn(async () => tracks.map(({ track }) => ({ playlistId: 'p1', track }))),
 				getUserPlaylists: vi.fn(async () => [playlist]),
 				getPlaylistTracks: vi.fn(async () => ({ playlist, tracks }))
 			}
@@ -237,20 +247,24 @@ describe('대표 그림', () => {
 	it('목록을 열면 앞의 네 곡으로 그리고, 쪽을 넘겨도 다시 그리지 않아요', async () => {
 		renderPlaylistCover.mockResolvedValue(Buffer.from('png'));
 		const press = await openTracks();
-		expect(JSON.stringify(last())).toContain('attachment://playlist-cover.png');
+		expect(JSON.stringify(last())).toContain('attachment://playlist-cover-0.png');
 		await press('next');
 		expect(last().files).toHaveLength(1);
 		expect(renderPlaylistCover).toHaveBeenCalledOnce();
 		expect(renderPlaylistCover.mock.calls[0]![0]).toHaveLength(4);
 		await press('home');
-		expect(last()).toMatchObject({ files: [], attachments: [] });
+		expect(JSON.stringify(last())).toContain('7곡, 7분');
+		expect(last()).toMatchObject({ attachments: [] });
+		expect(last().files).toHaveLength(1);
+		expect(renderPlaylistCover).toHaveBeenCalledOnce();
 	});
 
-	it('그림을 못 그리면 글만 보여줘요', async () => {
+	it('그림을 못 그리면 첫 곡의 그림을 그대로 써요', async () => {
 		renderPlaylistCover.mockResolvedValue(null);
 		await openTracks();
 		expect(last().files).toEqual([]);
 		expect(JSON.stringify(last())).not.toContain('attachment://');
+		expect(JSON.stringify(last())).toContain('https://i.ytimg.com/vi/0/hqdefault.jpg');
 		expect(JSON.stringify(last())).toContain('출근길');
 	});
 });
