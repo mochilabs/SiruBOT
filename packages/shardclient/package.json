@@ -12,17 +12,22 @@
         "./ws-types": {
             "import": "./dist/ws-types/index.js",
             "types": "./dist/ws-types/index.d.ts"
+        },
+        "./assignments": {
+            "import": "./dist/assignments.js",
+            "types": "./dist/assignments.d.ts"
         }
     },
     "scripts": {
         "lint": "prettier --check \"src/**/*.ts\"",
         "lint:fix": "prettier --write \"src/**/*.ts\"",
+        "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
         "typecheck": "tsc --noEmit",
         "build": "tsup",
         "watch": "tsup --watch"
     },
     "dependencies": {
-        "ws": "^8.18.3",
-        "zod": "^4.1.11"
+        "ws": "^8.23.0",
+        "zod": "^4.6.7"
     }
 }

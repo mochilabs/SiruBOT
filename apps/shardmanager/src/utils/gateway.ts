@@ -3,7 +3,7 @@ import { getLogger } from './logger.ts';
 
 const logger = getLogger('gateway');
 
-export interface GatewayResponse {
+interface GatewayResponse {
 	url: string;
 	shards: number;
 	session_start_limit: {
@@ -14,12 +14,13 @@ export interface GatewayResponse {
 	};
 }
 
-export async function getGatewayInfo(): Promise<GatewayResponse | null> {
+export async function getGatewayInfo(discordToken: string): Promise<GatewayResponse | null> {
 	try {
 		const response = await fetch(`https://discord.com/api/v10/gateway/bot`, {
 			headers: {
-				Authorization: `Bot ${process.env.DISCORD_TOKEN}`
-			}
+				Authorization: `Bot ${discordToken}`
+			},
+			signal: AbortSignal.timeout(8_000)
 		});
 
 		if (!response.ok) {

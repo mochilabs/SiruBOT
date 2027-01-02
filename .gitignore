@@ -1,3 +1,5 @@
+/core
+core.[0-9]*
 # Ignore a blackhole and the folder for development
 node_modules/
 .vs/
@@ -13,10 +15,12 @@ node_modules/
 # Environment variables
 .DS_Store
 
-dist/
-
 # Ignore the config file (contains sensitive information such as tokens)
 config.ts
+# 단, 봇 AI 채팅 설정 모듈은 소스 코드 — 위 규칙의 함정을 우회해 트랙에 포함해요 (#125)
+!apps/bot/src/features/ai-chat/application/aiChat/config.ts
+# 봇 타입드 Config 모듈도 소스 코드예요 (같은 함정)
+!apps/bot/src/lib/config.ts
 
 # Ignore heapsnapshot and log files
 *.heapsnapshot
@@ -41,3 +45,24 @@ dist/
 
 # prisma generated files
 packages/prisma/src/client/
+# 일회성 작업 스크립트/산출물 (커밋 금지)
+.tmp/
+
+# 시맨틱 코드 인덱스 (로컬 전용)
+.codebase-index/
+
+# OpenCode 로컬 설정 (프로바이더 키 포함)
+opencode.jsonc
+
+# Playwright MCP 스냅샷 산출물
+.playwright-mcp/
+
+# 작업 문서 (계획·감사·변경 기록, 로컬 전용)
+Localdocs/
+
+# 서드파티 스킬 (로컬 전용)
+.claude/skills/ai-slop-cleaner/
+.claude/skills/antislop-ui/
+
+# unslop 스킬 산출물 (스토리 페이지, 영상)
+unslop-story/

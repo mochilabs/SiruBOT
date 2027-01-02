@@ -1,42 +1,32 @@
-import {
-	ContainerBuilder,
-	EmbedBuilder,
-	SeparatorBuilder,
-	ThumbnailBuilder,
-	SeparatorSpacingSize,
-	EmbedFooterOptions,
-	EmbedData,
-	APIEmbed
-} from 'discord.js';
-import { isDev } from './index.js';
-import { versionInfo } from './version.js';
-import { BOT_NAME, DEFAULT_COLOR, WARN_COLOR } from './constants.js';
+import { ContainerBuilder, SeparatorBuilder, ThumbnailBuilder, SeparatorSpacingSize } from 'discord.js';
+import { DEFAULT_COLOR } from './constants.js';
+import { THEME_PRESET_HEX } from './guildSettingsContract.js';
+import { currentThemePreset } from './themeContext.js';
 
-export class ExtendedEmbedBuilder extends EmbedBuilder {
-	constructor(data?: EmbedData | APIEmbed) {
-		super(data);
-		this.setColor(DEFAULT_COLOR);
-	}
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-	public override setFooter(options?: EmbedFooterOptions | null) {
-		return super.setFooter({
-			...options,
-			text: `${options?.text ? `${options?.text} • ` : ''}${BOT_NAME} ${isDev ? `${versionInfo.getGitBranch()}/${versionInfo.getGitHash()}` : `${versionInfo.getVersion()} (${versionInfo.getGitHash()})`}`
-		});
-	}
+export function hexColorToInt(hex: string): number | undefined {
+	if (!HEX_COLOR.test(hex)) return undefined;
+	return Number.parseInt(hex.slice(1), 16);
 }
 
-export function buildErrorEmbed(error: string) {
-	return new ExtendedEmbedBuilder().setColor(WARN_COLOR).setDescription(`**${error}**`);
+export function createSeparator(): SeparatorBuilder {
+	return new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
 }
 
 export function addSeparator(container: ContainerBuilder): void {
-	container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+	container.addSeparatorComponents(createSeparator());
 }
 
-export function createContainer(): ContainerBuilder {
+export function resolveAccentColor(accentColor?: string | null): number {
+	const explicit = accentColor ? hexColorToInt(accentColor) : undefined;
+	if (explicit !== undefined) return explicit;
+	return hexColorToInt(THEME_PRESET_HEX[currentThemePreset()]) ?? DEFAULT_COLOR;
+}
+
+export function createContainer(accentColor?: string | null): ContainerBuilder {
 	const container = new ContainerBuilder();
-	container.setAccentColor(DEFAULT_COLOR);
+	container.setAccentColor(resolveAccentColor(accentColor));
 	return container;
 }
 

@@ -1,4 +1,4 @@
-import { Logger, ILogObj, ISettingsParam } from 'tslog';
+import { type ILogObj, type ISettingsParam } from 'tslog';
 
 const LOG_LEVEL_MAP: Record<string, number> = {
 	silly: 0,
@@ -11,9 +11,9 @@ const LOG_LEVEL_MAP: Record<string, number> = {
 };
 
 function resolveMinLevel(): number {
-	if (typeof process === 'undefined' || !process.env) return 3; // Default to info if process.env is not available
+	if (typeof process === 'undefined' || !process.env) return 3;
 	const raw = process.env.LOGLEVEL;
-	if (!raw) return 3; // info
+	if (!raw) return 3;
 	const asNumber = Number(raw);
 	if (!Number.isNaN(asNumber)) return asNumber;
 	return LOG_LEVEL_MAP[raw.toLowerCase()] ?? 3;
@@ -27,8 +27,4 @@ export function getLoggerSettings(name: string, settings?: Partial<ISettingsPara
 		hideLogPositionForProduction: typeof process !== 'undefined' && process.env?.NODE_ENV === 'production',
 		...settings
 	};
-}
-
-export function createLogger(name: string, settings?: Partial<ISettingsParam<ILogObj>>): Logger<ILogObj> {
-	return new Logger<ILogObj>(getLoggerSettings(name, settings));
 }

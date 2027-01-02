@@ -1,0 +1,1 @@
+ALTER TABLE "Guild" ADD COLUMN "panelLyrics" BOOLEAN NOT NULL DEFAULT true;

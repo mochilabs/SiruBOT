@@ -1,0 +1,42 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index b9eb14b..7e32327 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -3003,7 +3003,7 @@ var LavalinkNode = class LavalinkNode {
+ 		if (this.options.closeOnError) {
+ 			if (this.heartBeatInterval) clearInterval(this.heartBeatInterval);
+ 			if (this.pingTimeout) clearTimeout(this.pingTimeout);
+-			this.socket?.close(500, "Node-Error - Force Reconnect");
++			this.socket?.close(4000, "Node-Error - Force Reconnect");
+ 			return;
+ 		}
+ 		this.reconnect();
+@@ -3216,6 +3216,7 @@ var LavalinkNode = class LavalinkNode {
+ 			}
+ 		}
+ 		this._LManager.emit("trackStuck", player, track || this.getTrackOfPayload(payload), payload);
++		if (!this._LManager.options.autoSkip) return;
+ 		if (!player.queue.tracks.length && (player.repeatMode === "off" || player.getData("internal_stopPlaying"))) try {
+ 			await player.node.updatePlayer({
+ 				guildId: player.guildId,
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 4477d97..7d9a719 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -2975,7 +2975,7 @@ var LavalinkNode = class LavalinkNode {
+ 		if (this.options.closeOnError) {
+ 			if (this.heartBeatInterval) clearInterval(this.heartBeatInterval);
+ 			if (this.pingTimeout) clearTimeout(this.pingTimeout);
+-			this.socket?.close(500, "Node-Error - Force Reconnect");
++			this.socket?.close(4000, "Node-Error - Force Reconnect");
+ 			return;
+ 		}
+ 		this.reconnect();
+@@ -3188,6 +3188,7 @@ var LavalinkNode = class LavalinkNode {
+ 			}
+ 		}
+ 		this._LManager.emit("trackStuck", player, track || this.getTrackOfPayload(payload), payload);
++		if (!this._LManager.options.autoSkip) return;
+ 		if (!player.queue.tracks.length && (player.repeatMode === "off" || player.getData("internal_stopPlaying"))) try {
+ 			await player.node.updatePlayer({
+ 				guildId: player.guildId,

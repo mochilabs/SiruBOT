@@ -1,61 +1,78 @@
 import { notFound, redirect } from "next/navigation";
 
 import Container from "@/components/container";
-import { PageHeader } from "@/components/layout/page-header";
+import { GuildUnavailablePanel } from "@/components/servers/guild-unavailable-panel";
+import { ServerDashboard } from "@/components/servers/server-dashboard";
+import { ServerSwitcher } from "@/components/servers/server-switcher";
 import { auth } from "@/lib/auth";
-
-interface GuildMember {
-  nick: string | null;
-  roles: string[];
-  joined_at: string;
-  user?: {
-    id: string;
-    username: string;
-    avatar: string | null;
-  };
-}
-
-async function getGuildMember(
-  accessToken: string,
-  guildId: string,
-): Promise<GuildMember | null> {
-  const res = await fetch(
-    `https://discord.com/api/v10/users/@me/guilds/${guildId}/member`,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-    },
-  );
-
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Discord API error: ${res.status}`);
-
-  return res.json();
-}
+import { isPanelLyricsEnabled } from "@/lib/env";
+import {
+  resolveCanManage,
+  resolveGuildMembership,
+  resolveGuildMeta,
+} from "@/lib/guild-permissions";
+import { loginPath } from "@/lib/login-path";
+import { getSessionAccessToken } from "@/lib/session-token";
 
 export default async function ServerDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string | string[]; from?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { tab, from }] = await Promise.all([params, searchParams]);
+  if (tab === "player-live") redirect(`/player/${id}`);
+  const query = new URLSearchParams(Object.entries({ tab, from }).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString();
+  const loginUrl = loginPath(`/servers/${id}${query ? `?${query}` : ""}`);
   const session = await auth();
 
-  if (!session?.accessToken) {
-    redirect(`/api/auth/signin?callbackUrl=/servers/${id}`);
+  if (!session?.user?.id) {
+    redirect(loginUrl);
   }
 
-  const member = await getGuildMember(session.accessToken, id);
+  const accessToken = await getSessionAccessToken();
+  if (!accessToken) {
+    redirect(loginUrl);
+  }
 
-  if (!member) {
+  // 탭 전환마다 서버에서 재실행되므로 단일 캐시 호출로 Discord 429 방지
+  const [membership, manageable, guildMeta] = await Promise.all([
+    resolveGuildMembership(accessToken, session.user.id, id),
+    resolveCanManage(accessToken, session.user.id, id),
+    resolveGuildMeta(accessToken, session.user.id, id),
+  ]);
+
+  if (membership.status === "invalid-token") {
+    redirect(loginUrl);
+  }
+
+  if (membership.status === "unavailable") {
+    return (
+      <Container>
+        <GuildUnavailablePanel />
+      </Container>
+    );
+  }
+
+  if (!membership.isMember) {
     notFound();
   }
 
+  const manageableResolved =
+    manageable.status === "ok" && manageable.manageable;
+
   return (
-    <Container>
-      <PageHeader
-        title="서버 대시보드"
-        description="이 페이지는 아직 개발 중이에요."
+    <Container appShell={manageableResolved}>
+      <h1 className="sr-only">{guildMeta?.name || "서버 대시보드"}</h1>
+      <ServerDashboard
+        switcher={<ServerSwitcher variant="navbar" guildId={id} guildName={guildMeta?.name || "서버 대시보드"} icon={guildMeta?.icon ?? null} />}
+        sidebarSwitcher={<ServerSwitcher variant="sidebar" guildId={id} guildName={guildMeta?.name || "서버 대시보드"} icon={guildMeta?.icon ?? null} />}
+        key={id}
+        guildId={id}
+        manageable={manageableResolved}
+        guildName={guildMeta?.name ?? null}
+        panelLyricsEnabled={isPanelLyricsEnabled()}
       />
     </Container>
   );
