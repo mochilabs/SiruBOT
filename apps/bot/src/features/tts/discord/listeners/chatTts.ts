@@ -1,6 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { ChannelType, Message } from 'discord.js';
+import { getPanelChannel } from '../../../../services/guildSettings/channels.ts';
 import { channelToggleValue, isChannelToggleActiveAnywhere } from '../../../../services/guildSettings/types.ts';
 import { preprocessTtsMessage } from '../../application/chatTts.ts';
 import type { CustomPlayer } from '../../../music/index.ts';
@@ -27,6 +28,9 @@ export class ChatTtsListener extends Listener {
 		const content = message.content?.trim();
 		if (!content) return;
 		if (!(await isMessageFeatureEnabled(this.container.guildService, message.guildId, 'chat-tts'))) return;
+
+		// 고정 패널 채널에 쓰는 글은 곡 검색어라서, 채널별 설정과 상관없이 읽지 않아요.
+		if ((await getPanelChannel(this.container.guildService, message.guildId)) === message.channelId) return;
 
 		// 이미 플레이어가 있으면(연결 중 포함) 그 세션만 읽는다 — 다른 채널로 옮겨 가지 않는다
 		let player = this.container.audio.getPlayer(message.guildId) as CustomPlayer | null | undefined;

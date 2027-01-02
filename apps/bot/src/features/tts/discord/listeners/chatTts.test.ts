@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 		audio: { getPlayer: vi.fn() },
 		ttsService: { isEnabled: vi.fn() },
 		guildService: {},
+		guildChannels: { getPanelChannel: vi.fn() },
 		guildChatPolicy: { getTtsSettings: vi.fn(), getCustomCommandPrefix: vi.fn(), getTtsAutoJoin: vi.fn() },
 		ttsUserSettings: { get: vi.fn() },
 		chatTtsService: { handleMessage: vi.fn(), ensureVoiceSession: vi.fn() }
@@ -23,6 +24,7 @@ vi.mock('@sapphire/framework', () => ({
 vi.mock('../../application/chatTts.ts', () => ({ preprocessTtsMessage: (message: { content: string }) => message.content }));
 
 import { ChatTtsListener } from './chatTts.ts';
+vi.mock('../../../../services/guildSettings/channels.ts', () => mocks.container.guildChannels);
 vi.mock('../../../../services/guildSettings/chatPolicy.ts', async (orig) => ({ ...(await orig()), ...mocks.container.guildChatPolicy }));
 
 const PRESET = { enabled: true, voice: null, channel: 'both' };
@@ -48,6 +50,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.container.audio.getPlayer.mockReturnValue({ connected: true, voiceChannelId: 'vc-1', textChannelId: 'session-text' });
 	mocks.container.ttsService.isEnabled.mockReturnValue(true);
+	mocks.container.guildChannels.getPanelChannel.mockResolvedValue('panel');
 	mocks.container.guildChatPolicy.getTtsSettings.mockResolvedValue({ enabled: false, enabledChannelIds: ['allowed'], disabledChannelIds: [] });
 	mocks.container.guildChatPolicy.getCustomCommandPrefix.mockResolvedValue('!');
 	mocks.container.ttsUserSettings.get.mockResolvedValue(PRESET);
@@ -70,6 +73,17 @@ describe('ChatTtsListener 채널 정책', () => {
 		await run(message('allowed', '안녕', 'vc-other'));
 		await run(message('allowed', '안녕', null));
 		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+	});
+
+	it('고정 패널 채널은 허용 목록에 있거나 세션 채널이어도 읽지 않고 음성 채널에도 들어가지 않는다', async () => {
+		mocks.container.guildChannels.getPanelChannel.mockResolvedValue('allowed');
+		await run(message('allowed'));
+		mocks.container.guildChannels.getPanelChannel.mockResolvedValue('session-text');
+		await run(message('session-text'));
+		mocks.container.audio.getPlayer.mockReturnValue(undefined);
+		await run(message('session-text'));
+		expect(mocks.container.chatTtsService.handleMessage).not.toHaveBeenCalled();
+		expect(mocks.container.chatTtsService.ensureVoiceSession).not.toHaveBeenCalled();
 	});
 
 	it('허용 목록도 세션 채널도 아니면 읽지 않는다', async () => {
