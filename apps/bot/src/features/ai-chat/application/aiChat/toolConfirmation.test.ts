@@ -138,6 +138,9 @@ describe('requiresConfirmation (균형 정책)', () => {
 			{ toolName: 'music_play', rawArguments: '{"query":"https://evil.example/song.mp3"}' },
 			true
 		],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":null}' }, false],
+		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":0}' }, true],
 		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_volume', rawArguments: '{"volume":100}' }, true],
 		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_playlist', rawArguments: '{"name":"플레이리스트"}' }, true],
 		['music', { externalContent: false, historyHasOthers: true }, { toolName: 'music_shuffle' }, true],
@@ -150,13 +153,6 @@ describe('requiresConfirmation (균형 정책)', () => {
 		[undefined, { externalContent: true, historyHasOthers: true }, undefined, false]
 	] as const)('%s / %j / %j → 확인 %s', (effect, taint, call, expected) => {
 		expect(requiresConfirmation(effect, taint, call)).toBe(expected);
-	});
-
-	it('boolean taint 인자도 외부 콘텐츠 오염으로 호환 처리해요', () => {
-		expect(requiresConfirmation('music', false)).toBe(false);
-		expect(requiresConfirmation('music', true)).toBe(true);
-		expect(requiresConfirmation('memory', false)).toBe(false);
-		expect(requiresConfirmation('memory', true)).toBe(true);
 	});
 });
 

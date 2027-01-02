@@ -1,5 +1,6 @@
 import { ComponentType, type APICollapsibleComponent } from 'discord.js';
 import { describe, expect, it } from 'vitest';
+import { runCustomCommandSpec, type CustomCommandContext } from '../../application/interpreter.ts';
 import { customCommandDesignView, customCommandListView } from './customCommand.ts';
 
 describe('customCommandDesignView', () => {
@@ -63,5 +64,42 @@ describe('customCommandListView', () => {
 
 	it('비어 있으면 어디서 만드는지 알려요', () => {
 		expect(JSON.stringify(customCommandListView([]).toJSON())).toContain('대시보드에서 만들 수 있어요');
+	});
+});
+
+describe('실제 렌더러와 인터프리터 한도 검사', () => {
+	type SentPayload = { components: { toJSON(): unknown }[] };
+
+	it('모든 종류를 쓴 디자인은 렌더러 결과가 한도 안에 있고, 인터프리터도 막지 않아요', async () => {
+		const design = {
+			accentColor: 'blue' as const,
+			items: [
+				{ kind: 'text' as const, content: '### 공지' },
+				{ kind: 'separator' as const },
+				{ kind: 'section' as const, content: '사진과 함께요', thumbnailUrl: 'https://example.com/a.png' },
+				{ kind: 'media' as const, urls: ['https://example.com/b.png', 'https://example.com/c.png'] },
+				{
+					kind: 'collapsible' as const,
+					items: Array.from({ length: 10 }, (_, index) => ({ title: `항목 ${index}`, description: '', content: '나'.repeat(300) }))
+				}
+			]
+		};
+		const sent: SentPayload[] = [];
+		const ctx: CustomCommandContext = {
+			renderDesign: customCommandDesignView,
+			channel: { send: async (payload) => void sent.push(payload as SentPayload) },
+			member: { id: 'u1', permissions: 0n, hasRole: () => false, addRole: async () => undefined, removeRole: async () => undefined },
+			guild: { botTopRolePosition: 10, botCanManageRoles: true, getRole: () => null },
+			channelId: '223456789012345678',
+			args: []
+		};
+		const result = await runCustomCommandSpec({ version: 2, steps: [{ type: 'send_message', design }] }, ctx);
+		expect(result).toEqual({ kind: 'ok', sent: 1 });
+
+		const json = sent[0]!.components[0]!.toJSON() as { components: { type: number }[] };
+		const collapsibles = json.components.filter((c) => c.type === ComponentType.Collapsible) as APICollapsibleComponent[];
+		expect(collapsibles).toHaveLength(1);
+		expect(collapsibles[0]!.items).toHaveLength(10);
+		expect(collapsibles[0]!.items.every((item) => item.label.length > 0 && item.components.length === 1)).toBe(true);
 	});
 });

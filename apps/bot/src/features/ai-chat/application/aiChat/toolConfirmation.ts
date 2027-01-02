@@ -19,7 +19,7 @@ export interface ToolCallInfo {
 	rawArguments?: string;
 }
 
-const HIGH_IMPACT_MUSIC_TOOLS = new Set(['music_volume', 'music_playlist', 'music_shuffle', 'music_remove', 'music_stop']);
+const HIGH_IMPACT_MUSIC_TOOLS = new Set(['music_playlist', 'music_shuffle', 'music_remove', 'music_stop']);
 
 export const TOOL_DENIED_OUTPUT = JSON.stringify({ status: 'denied', error: '사용자가 거절했어요. 이 작업은 실행하지 않았어요.' });
 
@@ -34,25 +34,31 @@ function hasUrlInQuery(rawArguments?: string): boolean {
 	}
 }
 
+function volumeWriteRequested(rawArguments?: string): boolean {
+	if (!rawArguments) return false;
+	try {
+		const parsed: unknown = JSON.parse(rawArguments);
+		if (parsed === null || typeof parsed !== 'object') return false;
+		const volume = (parsed as { volume?: unknown }).volume;
+		return volume !== undefined && volume !== null;
+	} catch {
+		return false;
+	}
+}
+
 export function isHighImpactMusicTool(toolName: string, rawArguments?: string): boolean {
 	if (HIGH_IMPACT_MUSIC_TOOLS.has(toolName)) return true;
+	if (toolName === 'music_volume') return volumeWriteRequested(rawArguments);
 	return toolName === 'music_play' && hasUrlInQuery(rawArguments);
 }
 
-/**
- * Balanced confirmation policy:
- * - `settings`: always confirm.
- * - `memory`: confirm whenever external content or other members' text is in view.
- * - `music`: confirm all mutating music tools under external-content taint, or only high-impact ones under history-only taint.
- */
-export function requiresConfirmation(effect: AiToolEffect | undefined, taint: boolean | ToolTaintState, call?: ToolCallInfo): boolean {
+export function requiresConfirmation(effect: AiToolEffect | undefined, taint: ToolTaintState, call?: ToolCallInfo): boolean {
 	if (effect === 'settings') return true;
-	const state: ToolTaintState = typeof taint === 'boolean' ? { externalContent: taint, historyHasOthers: false } : taint;
-	const anyTaint = state.externalContent || state.historyHasOthers;
+	const anyTaint = taint.externalContent || taint.historyHasOthers;
 	if (effect === 'memory') return anyTaint;
 	if (effect === 'music') {
-		if (state.externalContent) return true;
-		if (state.historyHasOthers && call) return isHighImpactMusicTool(call.toolName, call.rawArguments);
+		if (taint.externalContent) return true;
+		if (taint.historyHasOthers && call) return isHighImpactMusicTool(call.toolName, call.rawArguments);
 		return false;
 	}
 	return false;

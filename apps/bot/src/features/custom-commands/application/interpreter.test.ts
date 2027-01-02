@@ -308,6 +308,77 @@ describe('runCustomCommandSpec — CV2 디자인', () => {
 		expect(h.renderDesign).toHaveBeenCalledOnce();
 		expect(h.renderDesign.mock.calls[0]![0]).toMatchObject({ accentColor: 'blue' });
 	});
+
+	it('구성 요소가 40개를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
+		const h = fakeHarness();
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: Array.from({ length: 4 }, () => ({
+							kind: 'collapsible',
+							items: Array.from({ length: 10 }, (_, index) => ({ title: `항목 ${index}`, content: '내용' }))
+						}))
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('40개') });
+		expect(h.sent).toEqual([]);
+		expect(h.renderDesign).not.toHaveBeenCalled();
+	});
+
+	it('텍스트 합계가 4000자를 넘는 디자인은 렌더하지 않고 그 이유를 알려요', async () => {
+		const h = fakeHarness();
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: [
+							{ kind: 'text', content: '가'.repeat(2000) },
+							{ kind: 'text', content: '나'.repeat(2000) },
+							{ kind: 'text', content: '넘침' }
+						]
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('4000자') });
+		expect(h.renderDesign).not.toHaveBeenCalled();
+	});
+
+	it('인수로 늘어난 접기 본문도 텍스트 합계에 세어요', async () => {
+		const h = fakeHarness({ args: ['다'.repeat(4001)] });
+		const result = await runCustomCommandSpec(
+			spec([{ type: 'send_message', design: { accentColor: 'blue', items: [{ kind: 'text', content: '{argv0}' }] } }]),
+			h.ctx
+		);
+		expect(result).toMatchObject({ kind: 'action_failed', reason: expect.stringContaining('4000자') });
+	});
+
+	it('한도 안쪽인 디자인은 그대로 보내요', async () => {
+		const h = fakeHarness();
+		const result = await runCustomCommandSpec(
+			spec([
+				{
+					type: 'send_message',
+					design: {
+						accentColor: 'blue',
+						items: [{ kind: 'text', content: '가'.repeat(2000) }, { kind: 'text', content: '나'.repeat(1999) }, { kind: 'separator' }]
+					}
+				}
+			]),
+			h.ctx
+		);
+		expect(result).toEqual({ kind: 'ok', sent: 1 });
+		expect(h.renderDesign).toHaveBeenCalledOnce();
+	});
 });
 
 describe('runCustomCommandSpec — 부수 액션', () => {

@@ -84,6 +84,52 @@ const PERMISSION_BITS: Record<string, bigint> = {
 	Administrator: 0x8n
 };
 
+const CV2_COMPONENT_LIMIT = 40;
+const CV2_TEXT_LIMIT = 4000;
+const COLLAPSIBLE_MAX_ITEMS = 10;
+const COLLAPSIBLE_CONTENT_MAX_CHARS = 2000;
+
+/**
+ * 디자인이 Components V2 한도(컴포넌트 40개, TextDisplay 합계 4000자)를 넘으면 그 이유를 돌려줘요.
+ * 개수는 렌더러가 만드는 컴포넌트를 맞춰 세되, 접기 항목 래퍼는 Discord 한도에 들어가지 않으므로 빼요.
+ */
+function designLimitReason(design: CustomCommandDesign, substitute: (text: string) => string): string | null {
+	let components = 1;
+	let textChars = 0;
+	for (const item of design.items) {
+		switch (item.kind) {
+			case 'text':
+				components++;
+				textChars += substitute(item.content).length;
+				break;
+			case 'separator':
+				components++;
+				break;
+			case 'section':
+				components += 3;
+				textChars += substitute(item.content).length;
+				break;
+			case 'media': {
+				// 갤러리 항목은 컴포넌트가 아니라 갤러리 안의 이미지 목록이에요.
+				components++;
+				break;
+			}
+			case 'collapsible': {
+				const entries = item.items.slice(0, COLLAPSIBLE_MAX_ITEMS);
+				components += 1 + entries.length;
+				for (const entry of entries) {
+					const content = substitute(entry.content).slice(0, COLLAPSIBLE_CONTENT_MAX_CHARS);
+					textChars += content.trim() ? content.length : '(내용 없음)'.length;
+				}
+				break;
+			}
+		}
+	}
+	if (components > CV2_COMPONENT_LIMIT) return '디자인의 구성 요소가 Discord 한도(40개)를 넘었어요. 항목을 줄여 주세요.';
+	if (textChars > CV2_TEXT_LIMIT) return '디자인의 텍스트 합계가 Discord 한도(4000자)를 넘었어요. 항목을 줄여 주세요.';
+	return null;
+}
+
 function checkAccess(access: CustomCommandAccess | undefined, ctx: CustomCommandContext): string | null {
 	if (!access || access.mode === 'everyone') return null;
 	if (access.mode === 'roles') {
@@ -131,6 +177,13 @@ async function runSteps(steps: readonly CustomCommandStep[], ctx: CustomCommandC
 					}
 					if (renderedText.length > 2000) {
 						state.failed = { stepIndex, reason: '메시지가 Discord 최대 길이(2000자)를 넘었어요' };
+						return;
+					}
+				}
+				if (step.design) {
+					const limitReason = designLimitReason(step.design, (text) => substituteArgs(text, ctx.args));
+					if (limitReason) {
+						state.failed = { stepIndex, reason: limitReason };
 						return;
 					}
 				}

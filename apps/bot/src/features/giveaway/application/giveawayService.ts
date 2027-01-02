@@ -317,10 +317,6 @@ export class GiveawayService implements Stoppable {
 		return 'ended';
 	}
 
-	/**
-	 * 추첨과 발표. 상태를 running → ended로 바꾸는 것이 한 번만 성공하도록 막아서 중복 추첨을 막고,
-	 * 발표(announcedAt)가 비어 있는 ended는 재시도에서 발표만 다시 해요.
-	 */
 	private async collectEligible(
 		guildId: string,
 		giveawayId: string,
@@ -350,6 +346,10 @@ export class GiveawayService implements Stoppable {
 		return { eligible, entryCount };
 	}
 
+	/**
+	 * 추첨과 발표. 상태를 running → ended로 바꾸는 것이 한 번만 성공하도록 막아서 중복 추첨을 막고,
+	 * 발표(announcedAt)가 비어 있는 ended는 재시도에서 발표만 다시 해요.
+	 */
 	private async finalize(giveawayId: string, fromScheduler: boolean): Promise<void> {
 		if (this.finalizing.has(giveawayId)) {
 			if (fromScheduler) throw new Error('다른 경로에서 마감 처리 중이에요.');

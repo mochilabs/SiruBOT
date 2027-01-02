@@ -266,6 +266,26 @@ describe('AiMemoryService 삭제와 턴 저장', () => {
 		expect(entries.map((entry) => entry.text)).toEqual(['서울 거주', '고양이 집사']);
 	});
 
+	it('mutate는 advisory lock 뒤에 행 lock을 걸어 data-api 정리 쓰기와 배타적이에요', async () => {
+		const order: string[] = [];
+		executeRaw.mockClear();
+		executeRaw.mockImplementationOnce(async () => (order.push('advisory'), 0));
+		const rowLock = tx.$queryRaw as ReturnType<typeof vi.fn>;
+		rowLock.mockClear();
+		rowLock.mockImplementationOnce(async (...args: unknown[]) => {
+			order.push('row-lock');
+			const [query, userId] = args as [TemplateStringsArray, string];
+			expect(query.join('')).toContain('FOR UPDATE');
+			expect(userId).toBe('user');
+			return [];
+		});
+		findUnique.mockResolvedValue(null);
+		await new AiMemoryService({ db, logger }).saveFact('user', 'facts', '부산 거주');
+		expect(order).toEqual(['advisory', 'row-lock']);
+		expect(executeRaw).toHaveBeenCalledTimes(1);
+		expect(rowLock).toHaveBeenCalledTimes(1);
+	});
+
 	it('복호하지 못한 기억은 덮어쓰지 않고 오류를 남긴다', async () => {
 		vi.stubEnv('DATA_ENCRYPTION_KEY', 'other-key');
 		await new AiMemoryService({ db, logger }).saveFact('user', 'facts', '부산에 살아요');
