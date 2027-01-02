@@ -238,3 +238,29 @@ describe('createMusicPlay: 검색 결과와 후속 호출', () => {
 		expect(h.getOrCreatePlayer).not.toHaveBeenCalled();
 	});
 });
+
+describe('createMusicPlay: 바로 다음에 넣기', () => {
+	const playlistOutcome: PlaySearchOutcome<FakeTrack, FakePlaylist> = {
+		loadType: 'playlist',
+		tracks: [track('a'), track('b')],
+		playlist: { selectedTrack: null }
+	};
+
+	it('플레이리스트는 한 곡만 앞에 넣고 나머지는 돌려준다', async () => {
+		const h = harness({ outcome: playlistOutcome });
+
+		const result = await h.musicPlay.play(actor(), { ...request, placement: 'next' }, { kind: 'selected' });
+
+		expect(h.enqueue).toHaveBeenCalledWith(h.player, [track('a')], { placement: 'next' });
+		expect(result.remaining).toEqual([track('b')]);
+	});
+
+	it('권한이 없으면 검색하기 전에 막는다', async () => {
+		const h = harness({ djRole: 'dj' });
+
+		await expect(
+			h.musicPlay.play(actor({ humansInVoiceChannel: 3 }), { ...request, placement: 'next' }, { kind: 'selected' })
+		).rejects.toBeInstanceOf(AppError);
+		expect(h.searchWithoutPlayer).not.toHaveBeenCalled();
+	});
+});

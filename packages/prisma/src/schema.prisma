@@ -39,6 +39,8 @@ model Guild {
   crossfadeMs   Int      @default(5000)
   normalizationEnabled Boolean @default(false)
   automixEnabled Boolean @default(false)
+  // Queue takes turns between requesters when a song is added.
+  fairQueueEnabled Boolean @default(false)
   // "sequential" | "parallel" | "interrupt"
   ttsAnnounceMode      String   @default("sequential")
   // Channel-scoped features: server default + explicit per-channel values.

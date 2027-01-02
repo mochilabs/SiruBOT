@@ -87,6 +87,7 @@ interface MusicForm {
   automixEnabled: boolean;
   crossfadeMs: number;
   normalizationEnabled: boolean;
+  fairQueueEnabled: boolean;
   ttsAnnounceMode: GuildSettings["ttsAnnounceMode"];
 }
 
@@ -109,10 +110,11 @@ const toMusicForm = (settings: GuildSettings): MusicForm => ({
   automixEnabled: settings.automixEnabled,
   crossfadeMs: settings.crossfadeMs,
   normalizationEnabled: settings.normalizationEnabled,
+  fairQueueEnabled: settings.fairQueueEnabled,
   ttsAnnounceMode: settings.ttsAnnounceMode,
 });
 
-type ToggleField = "enableController" | "panelLyrics" | "related" | "silenceSkip" | "normalizationEnabled";
+type ToggleField = "enableController" | "panelLyrics" | "related" | "silenceSkip" | "normalizationEnabled" | "fairQueueEnabled";
 
 function useMusicToggle(
   field: ToggleField,
@@ -158,6 +160,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
   const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
+  const fairQueue = useMusicToggle("fairQueueEnabled", "번갈아 재생", "을", draft, panel, save);
   const related = useMusicToggle("related", "추천곡 자동재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
@@ -193,6 +196,11 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                   control={<InstantSwitch binding={panelLyrics} aria-label="고정 패널 실시간 가사" />}
                 />
               )}
+              <SettingsToggleRow
+                title="번갈아 재생"
+                description="곡을 넣으면 신청한 사람끼리 한 곡씩 번갈아 나오게 놓아요."
+                control={<InstantSwitch binding={fairQueue} aria-label="번갈아 재생" />}
+              />
               <SettingsToggleRow
                 title="추천곡 자동재생"
                 description="대기열이 끝나면 비슷한 곡을 이어서 재생해요."

@@ -179,3 +179,61 @@ describe('queueControlService', () => {
 		});
 	});
 });
+
+describe('queueControlService, 사람별 곡 빼기와 맨 앞으로 옮기기', () => {
+	const by = (id: string, requesterId: string) => ({ info: { identifier: id, title: id }, requester: { id: requesterId } }) as never;
+
+	function setup(options: { consumed?: number; dj?: boolean } = {}) {
+		const rawTracks = [by('A', 'u1'), by('B', 'u2'), by('C', 'u1'), by('D', 'u2')];
+		const authorize = vi.fn(async (_actor: Actor, required: { dj?: boolean } = {}) => {
+			if (options.dj === false && required.dj !== false) throw new AppError('forbidden', 'DJ만');
+		});
+		const service = createQueueControl({
+			access: { authorize },
+			getPlayer: () =>
+				({
+					queue: {
+						tracks: rawTracks,
+						splice: async (index: number, count: number, ...items: never[]) => rawTracks.splice(index, count, ...items)
+					}
+				}) as never,
+			getUserQueuedTracks: (p) => [...p.queue.tracks],
+			removeStaleRelatedTracks: vi.fn(),
+			preloadUpcoming: vi.fn().mockResolvedValue(undefined),
+			publishState: vi.fn(),
+			consumedHeadCount: () => options.consumed ?? 0
+		});
+		return { service, rawTracks, authorize };
+	}
+
+	it('내 곡은 DJ가 아니어도 모두 빼요', async () => {
+		const { service, rawTracks } = setup({ dj: false });
+		await expect(service.removeByRequester(actor, 'u1')).resolves.toEqual({ count: 2 });
+		expect(ids(rawTracks)).toEqual(['B', 'D']);
+	});
+
+	it('DJ가 아니면 남의 곡을 뺄 수 없어요', async () => {
+		const { service, rawTracks } = setup({ dj: false });
+		await expect(service.removeByRequester(actor, 'u2')).rejects.toThrow('DJ만');
+		expect(ids(rawTracks)).toEqual(['A', 'B', 'C', 'D']);
+	});
+
+	it('뺄 곡이 없으면 알려줘요', async () => {
+		await expect(setup().service.removeByRequester(actor, 'u9')).rejects.toBeInstanceOf(AppError);
+	});
+
+	it('맨 앞으로 옮길 때는 바로 다음 권한을 확인해요', async () => {
+		const { service, rawTracks, authorize } = setup();
+		await service.move(actor, 2, 0);
+		expect(ids(rawTracks)).toEqual(['C', 'A', 'B', 'D']);
+		expect(authorize).toHaveBeenCalledWith(actor, { playNext: true });
+	});
+
+	it('음악 서버가 가져간 곡 앞으로는 옮기지 않아요', async () => {
+		const { service, rawTracks } = setup({ consumed: 1 });
+		await expect(service.move(actor, 2, 0)).resolves.toMatchObject({ to: 2 });
+		expect(ids(rawTracks)).toEqual(['A', 'C', 'B', 'D']);
+		await expect(service.move(actor, 1, 0)).resolves.toMatchObject({ from: 2, to: 2 });
+		expect(ids(rawTracks)).toEqual(['A', 'C', 'B', 'D']);
+	});
+});

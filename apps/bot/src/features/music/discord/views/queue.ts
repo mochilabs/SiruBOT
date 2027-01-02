@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
+import { requesterIdOf } from '../../lavalink/requester.ts';
 import { josa } from '../../../../lib/josa.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
@@ -25,6 +26,7 @@ export const MOVE_TO = { first: 'first', last: 'last', custom: 'custom' } as con
 export const queuePageOf = (index: number): number => Math.floor(index / QUEUE_PAGE_SIZE) + 1;
 
 const row = <T extends ButtonBuilder | StringSelectMenuBuilder>(...components: T[]) => new ActionRowBuilder<T>().addComponents(components);
+const countBy = (tracks: QueueTrack[], requesterId: string) => tracks.filter((track) => requesterIdOf(track as Track) === requesterId).length;
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) =>
 	new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
 
@@ -96,7 +98,11 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 			pageButton(page + 1, emoji('page_next')).setDisabled(page >= totalPages)
 		);
 	}
-	return container.addActionRowComponents(row(...buttons));
+	container.addActionRowComponents(row(...buttons));
+	if (countBy(tracks, ownerId) >= 2) {
+		container.addActionRowComponents(row(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기')));
+	}
+	return container;
 }
 
 function moveOptions(index: number, total: number): Pick<APISelectMenuOption, 'label' | 'value'>[] {
@@ -132,10 +138,16 @@ export function queueTrackView({ player, index, ownerId }: { player: Player; ind
 			)
 		);
 	}
+	const requesterId = requesterIdOf(track as Track);
+	const removeTheirs =
+		requesterId !== null && requesterId !== ownerId && countBy(tracks, requesterId) >= 2
+			? [button(queueViewId.encode('rmUser', picked), '이 사람 곡 모두 빼기', ButtonStyle.Danger)]
+			: [];
 	return container.addActionRowComponents(
 		row(
 			button(queueViewId.encode('jump', picked), '이 곡부터 재생', ButtonStyle.Primary),
 			button(queueViewId.encode('rm', picked), '빼기'),
+			...removeTheirs,
 			button(queueViewId.encode('page', { ownerId, page: picked.page }), '목록으로')
 		)
 	);
@@ -178,5 +190,6 @@ export function queueMovedText(track: QueueTrack, to: number): string {
 	return `${emoji('success')} **${title}**${josa(title, '을/를')} ${to}번째로 옮겼어요.`;
 }
 
+export const queueOwnRemovedText = (count: number): string => `${emoji('trash')} 내가 넣은 **${count}곡**을 대기열에서 뺐어요.`;
 export const queueShuffledText = (count: number): string => `${emoji('shuffle')} 대기열의 **${count}곡**을 섞었어요.`;
 export const queueClearedText = (count: number): string => `${emoji('trash')} 대기열의 **${count}곡**을 비웠어요.`;

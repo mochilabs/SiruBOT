@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { formatDuration, formatTime } from "@sirubot/utils/time";
-import { ChevronDown, ChevronUp, ListMusic, MoreVertical, Play, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ListMusic, ListStart, MoreVertical, Play, Trash2, UserMinus, X } from "lucide-react";
 
 import type { LivePlayerState } from "@/app/api/servers/[id]/live/route";
 import { ShuffleIcon } from "@/components/motion/player-icons";
@@ -68,6 +68,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
     refreshInterval: VOICE_CONTEXT_REFRESH_MS,
   });
   const controlBlocked = voiceData?.voice ? !voiceData.voice.canControl : false;
+  // Taking your own songs back needs the bot's voice channel only, not the DJ role.
+  const ownRemovalBlocked = controlBlocked && !voiceData?.voice?.sharesBotVoice;
   const [awaitingState, setAwaitingState] = useState(false);
   const controlsDisabled = unavailable || controlBlocked || pendingKey !== null || awaitingState;
 
@@ -143,7 +145,8 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
     params?: PlayerCommandParams,
     successMessage?: string,
   ): Promise<boolean> {
-    if (controlsDisabled) return false;
+    const blocked = action === "queue-remove-mine" ? unavailable || ownRemovalBlocked || pendingKey !== null || awaitingState : controlsDisabled;
+    if (blocked) return false;
     setPendingKey(key);
     const result = await sendPlayerCommand(guildId, action, params).finally(() => setPendingKey(null));
     if (!result.ok) {
@@ -209,6 +212,16 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
 
         {queue.length > 0 && (
           <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<UserMinus size={14} />}
+              disabled={unavailable || ownRemovalBlocked || pendingKey !== null || awaitingState}
+              title={ownRemovalBlocked ? CONTROL_BLOCKED_HINT : "내가 넣은 곡 모두 빼기"}
+              onClick={() => void runQueueAction("mine", "queue-remove-mine", undefined, "내가 넣은 곡을 뺐어요.")}
+            >
+              내 곡 빼기
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -316,6 +329,16 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                   variant="ghost"
                   size="icon-sm"
                   className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  icon={<ListStart size={14} />}
+                  disabled={controlsDisabled || index === 0}
+                  title={controlBlocked ? CONTROL_BLOCKED_HINT : "다음에 재생"}
+                  aria-label={`${track.title} 다음에 재생`}
+                  onClick={() => moveRow(index, 0)}
+                />
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   icon={<ChevronUp size={14} />}
                   disabled={controlsDisabled || index === 0}
                   title={controlBlocked ? CONTROL_BLOCKED_HINT : "위로 이동"}
@@ -363,6 +386,10 @@ export function QueueList({ state, guildId, unavailable = false, receivedAt }: Q
                       <DropdownMenuItem onClick={() => jumpTo(index)}>
                         <Play size={14} />
                         바로 재생
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={index === 0} onClick={() => moveRow(index, 0)}>
+                        <ListStart size={14} />
+                        다음에 재생
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={index === 0}

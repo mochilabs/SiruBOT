@@ -15,8 +15,11 @@ import { sendOverride } from '../lavalink/handlers/mixerHandlers.ts';
 import { publishPlayerEnded } from '../lavalink/playerStatePublisher.ts';
 import type { LavalinkDeps } from '../lavalink/deps.ts';
 import { isSameEncodedTrack } from '../lavalink/trackEncoded.ts';
+import { requesterIdOf } from '../lavalink/requester.ts';
 import { destroyStoppedPlayer, type CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import type { MixerService } from './mixerService.ts';
+import { arrangeQueue, type QueuePlacement } from './fairQueue.ts';
+import { createQueueLock, type QueueLock } from './queueLock.ts';
 
 export interface AudioServiceDeps {
 	logger: AppLogger;
@@ -75,6 +78,9 @@ function toSearchOutcome(
 }
 
 export class AudioService {
+	/** Shared with queueControl so an insert cannot interleave with a shuffle or a move. */
+	public readonly queueLock: QueueLock = createQueueLock();
+
 	public constructor(private readonly deps: AudioServiceDeps) {}
 
 	public async getOrCreatePlayer(
@@ -305,7 +311,34 @@ export class AudioService {
 		}
 	}
 
-	public async enqueueTrack(player: Player, track: Track | UnresolvedTrack | (Track | UnresolvedTrack)[]): Promise<{ wasIdle: boolean }> {
+	public async enqueueTrack(
+		player: Player,
+		track: Track | UnresolvedTrack | (Track | UnresolvedTrack)[],
+		{ placement = 'end' }: { placement?: QueuePlacement } = {}
+	): Promise<{ wasIdle: boolean }> {
+		const fair = await this.isFairQueue(String(player.guildId));
+		const { wasIdle, interrupt, forcePreload } = await this.queueLock(String(player.guildId), () =>
+			this.insertTracks(player, track, { fair, placement })
+		);
+
+		if (interrupt) {
+			await this.deps.getMixerService().primeForPlay(player);
+			try {
+				await sendOverride(this.deps.lavalink, player as CustomPlayer, 'PLAY_NOW', (interrupt as Track).encoded ?? null);
+			} catch {
+				await player.play({ clientTrack: interrupt as Track, paused: false });
+			}
+		} else if (!wasIdle) {
+			this.preloadAfterQueueChange(player, forcePreload);
+		}
+		return { wasIdle };
+	}
+
+	private async insertTracks(
+		player: Player,
+		track: Track | UnresolvedTrack | (Track | UnresolvedTrack)[],
+		order: { fair: boolean; placement: QueuePlacement }
+	): Promise<{ wasIdle: boolean; interrupt: Track | UnresolvedTrack | null; forcePreload: boolean }> {
 		const wasIdle = player.queue.current === null && !player.playing;
 		const customPlayer = player as CustomPlayer;
 		const firstBeforeAdd = player.queue.tracks[0];
@@ -319,38 +352,78 @@ export class AudioService {
 			this.deps.getMixerService().isOverlapActive(String(player.guildId)) || customPlayer.transitionState?.preloadConsumedAt != null;
 		const shouldInterruptRelatedCrossfade = !wasIdle && firstIsRelated && inCrossfadeTransition;
 
-		for (const added of [track].flat()) customPlayer.requesters?.remember(added);
+		const added = [track].flat();
+		for (const one of added) customPlayer.requesters?.remember(one);
 		await player.queue.add(track);
 		const removedRelated = await removeStaleRelatedTracks(this.deps.lavalink, player);
+		if (order.fair || order.placement === 'next') await this.reorderAdded(player, added, firstBeforeAdd, order);
 
+		let interrupt: Track | UnresolvedTrack | null = null;
 		if (shouldInterruptRelatedCrossfade && player.queue.tracks.length > 0) {
 			// 추천곡 크로스페이드를 끊고 유저 곡으로 즉시 교체한다.
 			const spliced = await player.queue.splice(0, 1);
-			const nextTrack = (Array.isArray(spliced) ? spliced[0] : spliced) as Track | UnresolvedTrack | null | undefined;
-			if (nextTrack) {
+			interrupt = ((Array.isArray(spliced) ? spliced[0] : spliced) as Track | UnresolvedTrack | null | undefined) ?? null;
+			if (interrupt) {
 				if (player.queue.current && !isRelatedTrack(player.queue.current) && Array.isArray(player.queue.previous)) {
 					player.queue.previous.unshift(player.queue.current);
 					while (player.queue.previous.length > 25) player.queue.previous.pop();
 				}
-				player.queue.current = nextTrack as Track;
+				player.queue.current = interrupt as Track;
 				if (customPlayer.transitionState) {
 					customPlayer.transitionState.preloadConsumedAt = null;
 					customPlayer.transitionState.serverConsumedTrack = null;
-					customPlayer.transitionState.confirmedNowPlaying = nextTrack as Track;
+					customPlayer.transitionState.confirmedNowPlaying = interrupt as Track;
 				}
 				notifyQueueMutated(this.deps.lavalink, customPlayer, { invalidate: false, bumpEpoch: true, force: true });
 				cancelPendingInvalidate(customPlayer);
-				await this.deps.getMixerService().primeForPlay(player);
-				try {
-					await sendOverride(this.deps.lavalink, customPlayer, 'PLAY_NOW', (nextTrack as Track).encoded ?? null);
-				} catch {
-					await player.play({ clientTrack: nextTrack as Track, paused: false });
-				}
 			}
-		} else if (!wasIdle) {
-			this.preloadAfterQueueChange(player, removedRelated > 0);
 		}
-		return { wasIdle };
+		const headChanged = firstBeforeAdd !== undefined && player.queue.tracks[0] !== firstBeforeAdd;
+		return {
+			wasIdle,
+			interrupt,
+			forcePreload: removedRelated > 0 || headChanged
+		};
+	}
+
+	private async reorderAdded(
+		player: Player,
+		added: (Track | UnresolvedTrack)[],
+		firstBeforeAdd: Track | UnresolvedTrack | undefined,
+		order: { fair: boolean; placement: QueuePlacement }
+	): Promise<void> {
+		const addedSet = new Set(added);
+		const tracks = [...player.queue.tracks];
+		const existing = tracks.filter((track) => !addedSet.has(track));
+		const inserted = tracks.filter((track) => addedSet.has(track));
+		const arranged = arrangeQueue(existing, inserted, {
+			...order,
+			requesterOf: (track) => requesterIdOf(track as Track),
+			currentRequester: requesterIdOf(player.queue.current),
+			pinned: existing[0] !== undefined && existing[0] === firstBeforeAdd ? this.consumedHeadCount(player) : 0
+		});
+		if (arranged.some((track, index) => track !== tracks[index])) await player.queue.splice(0, tracks.length, arranged);
+	}
+
+	/** 1 while the music server already took the first queued track, during a crossfade into it. */
+	public consumedHeadCount(player: Player): number {
+		const head = player.queue.tracks[0];
+		if (!head) return 0;
+		const transition = (player as CustomPlayer).transitionState;
+		if (transition?.preloadConsumedAt != null || transition?.serverConsumedTrack === head) return 1;
+		const mixer = this.deps.getMixerService();
+		if (!mixer.isOverlapActive(String(player.guildId))) return 0;
+		const overlapTrackId = mixer.getOverlapTrackIdentifier(String(player.guildId));
+		return overlapTrackId === null || head.info.identifier === overlapTrackId ? 1 : 0;
+	}
+
+	private async isFairQueue(guildId: string): Promise<boolean> {
+		try {
+			return (await this.deps.guildService.getGuild(guildId))?.fairQueueEnabled === true;
+		} catch (error) {
+			this.deps.logger.warn(`[audio] 번갈아 재생 설정 확인 실패 (guild ${guildId}): ${error}`);
+			return false;
+		}
 	}
 
 	public async isControllerEnabled(guildId: string): Promise<boolean> {

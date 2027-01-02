@@ -60,6 +60,7 @@ export const GET = createGuildApiHandler({
 			automixEnabled: g.automixEnabled,
 			crossfadeMs: g.crossfadeMs,
 			normalizationEnabled: g.normalizationEnabled,
+			fairQueueEnabled: g.fairQueueEnabled,
 			countingEnabled: g.countingEnabled,
 			ticketEnabled: g.ticketConfig?.enabled ?? false,
 			counts: {

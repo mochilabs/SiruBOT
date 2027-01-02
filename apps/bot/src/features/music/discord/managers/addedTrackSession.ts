@@ -9,6 +9,7 @@ import { josa } from '../../../../lib/josa.ts';
 import { notice } from '../../../../lib/notice.ts';
 import { truncateText } from '../../../../lib/text.ts';
 import { actorFromMember } from '../../application/actor.ts';
+import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { ensureTrackUid } from '../../lavalink/queue/queueWrapper.ts';
 import { addedTrackId } from '../customIds.ts';
@@ -37,7 +38,8 @@ export async function showAddedTrack(interaction: RepliableInteraction<'cached'>
 	let track = options.track as Track;
 	let props = trackAddedProps(player, track);
 
-	const card = () => addedTrackCard(props, { canChange: search !== null, canCancel: props.queued });
+	const card = () =>
+		addedTrackCard(props, { canChange: search !== null, canPlayNext: props.queued && (props.position ?? 1) > 1, canCancel: props.queued });
 	const redraw = async (next: Track) => {
 		track = next;
 		props = trackAddedProps(player, track);
@@ -61,6 +63,15 @@ export async function showAddedTrack(interaction: RepliableInteraction<'cached'>
 		container.playerNotifier.updateController(player as CustomPlayer);
 	};
 
+	const playNext = async (button: ButtonInteraction<'cached'>) => {
+		await button.deferUpdate();
+		const index = getUserQueuedTracks(player).indexOf(track);
+		if (index < 0) throw new AppError('conflict', `${emoji('info')} 이미 재생 중이거나 대기열에서 빠진 곡이에요.`);
+		await container.queueControl.move(actorFromMember(button.member), index, 0, { source: 'added-track', uid: ensureTrackUid(track) });
+		await redraw(track);
+		container.playerNotifier.updateController(player as CustomPlayer);
+	};
+
 	const message = await interaction.editReply({ components: [card()], ...V2 });
 	createComponentSession<ButtonInteraction<'cached'>>(message, {
 		filter: (component) => addedTrackId.decode(component.customId) !== null,
@@ -73,6 +84,7 @@ export async function showAddedTrack(interaction: RepliableInteraction<'cached'>
 				else if (button.user.id !== interaction.user.id) {
 					throw new AppError('forbidden', `${emoji('error')} 노래를 넣은 사람만 누를 수 있어요.`);
 				} else if (action === 'cancel') await cancel(button, session);
+				else if (action === 'next') await playNext(button);
 				else if (action === 'change' && search) await openTrackChoices(button, { player, search, getTrack: () => track, onReplaced: redraw });
 			} catch (error) {
 				await replyComponentError(button, error);

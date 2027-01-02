@@ -227,6 +227,22 @@ export const coreActions = {
 					.setStyle(ButtonStyle.Secondary)
 		}
 	},
+	toggleFairQueue: {
+		mode: 'music',
+		apply: async ({ guildId, services }) => {
+			const guild = await services.guildService.getGuild(guildId);
+			await guildPlayback.setFairQueue(services.guildService, guildId, !guild.fairQueueEnabled);
+		},
+		control: {
+			screen: 'music',
+			row: 'toggles',
+			build: (guild) =>
+				new ButtonBuilder()
+					.setEmoji(emoji('queue'))
+					.setLabel(guild.fairQueueEnabled ? '번갈아 재생 끄기' : '번갈아 재생 켜기')
+					.setStyle(ButtonStyle.Secondary)
+		}
+	},
 	toggleJtc: {
 		mode: 'jtc',
 		apply: async ({ guildId, services }) => {

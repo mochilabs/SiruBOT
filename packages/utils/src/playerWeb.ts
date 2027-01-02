@@ -26,6 +26,7 @@ export const playerWebControlActionSchema = z.enum([
 	'queue-shuffle',
 	'queue-clear',
 	'queue-remove',
+	'queue-remove-mine',
 	'queue-move',
 	'queue-jump',
 	'seek',
@@ -120,6 +121,7 @@ export const playerWebControlRequestSchema = z.discriminatedUnion('action', [
 	z.object({ ...controlBase, action: z.literal('repeat') }),
 	z.object({ ...controlBase, action: z.literal('queue-shuffle') }),
 	z.object({ ...controlBase, action: z.literal('queue-clear') }),
+	z.object({ ...controlBase, action: z.literal('queue-remove-mine') }),
 	z.object({ ...controlBase, action: z.literal('queue-remove'), index: queueIndexSchema, uid: queueTrackUidSchema }),
 	z
 		.object({
@@ -167,6 +169,7 @@ export const playerVoiceContextSchema = z.object({
 	inVoice: z.boolean(),
 	voiceChannelName: z.string().nullable(),
 	botVoiceChannelName: z.string().nullable().optional(),
+	sharesBotVoice: z.boolean().optional(),
 	canControl: z.boolean(),
 	canPlay: z.boolean()
 });
