@@ -209,6 +209,8 @@ export {
 	playerWebControlRequestSchema,
 	type PlayerWebKind,
 	type PlayerWebPlayOutcome,
+	type PlayerWebPlayChartRequest,
+	playerWebPlayChartRequestSchema,
 	type PlayerWebPlayPlaylistRequest,
 	playerWebPlayPlaylistRequestSchema,
 	PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS,

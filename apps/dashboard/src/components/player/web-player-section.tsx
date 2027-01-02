@@ -10,6 +10,7 @@ import { ListMusic, Loader2, Play, Search, X } from "lucide-react";
 import { type LibraryTab, PlayerClient, type PlayerTrack, TrackHistoryList } from "@/app/player/[id]/player-client";
 import { SupportingPaneLayout } from "@/components/layout/supporting-pane-layout";
 import { AddTrackSheet, AddTrackTrigger } from "@/components/player/add-track-sheet";
+import { ChartPlayPanel } from "@/components/player/chart-play-panel";
 import PlayerLiveTab from "@/components/player/player-live-tab";
 import { PlaylistPickHeader, PlaylistPlayPanel, PlaylistPlaySelectedButton, usePlaylistPlay } from "@/components/player/playlist-play-picker";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -362,6 +363,8 @@ export default function WebPlayerSection({ guildId }: { guildId: string }) {
 	const libraryContent =
 		tab === "playlists" ? (
 			<PlaylistPlayPanel flow={playlistFlow} />
+		) : tab === "chart" ? (
+			<ChartPlayPanel guildId={guildId} canPlay={canPlay} />
 		) : (
 			<TrackHistoryList key={tab} guildId={guildId} kind={tab} onPlay={handleHistoryPlay} playingUrl={playingUri} disabled={!canPlay} />
 		);

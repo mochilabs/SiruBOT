@@ -1,4 +1,5 @@
 import type { UserEqPreset } from "@sirubot/utils/audioFilters";
+import type { MusicChartId } from "@sirubot/utils/charts";
 import type { PlayerWebControlAction, PlayerWebPlayOutcome } from "@sirubot/utils/playerWeb";
 
 import { forwardDataApiDelete, forwardDataApiGet, forwardDataApiPost } from "./client";
@@ -75,6 +76,15 @@ export function requestPlayerPlayPlaylist(
     { guildId, userId, playlistId, ...(trackIds ? { trackIds } : {}) },
     { timeoutMs: 25_000 },
   );
+}
+
+export function requestPlayerPlayChart(
+  guildId: string,
+  userId: string,
+  chartId: MusicChartId,
+  count: number,
+): Promise<PlayerWebApiResult> {
+  return requestPlayerWeb("/v1/internal/player/play-chart", { guildId, userId, chartId, count }, { timeoutMs: 25_000 });
 }
 
 export interface PlayerControlParams {

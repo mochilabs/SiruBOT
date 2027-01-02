@@ -512,6 +512,32 @@ describe('web player permissions', () => {
 			expect(playlistPlayback.playSavedTracksProgressive).not.toHaveBeenCalled();
 		});
 
+		it('차트는 고른 순위까지만 넣고, 첫 곡만 찾아요', async () => {
+			const { publish, playlistPlayback } = setup();
+			const entries = [1, 2, 3, 4].map((rank) => ({ rank, title: `곡${rank}`, artist: '가수' }));
+			const player = { node: {}, queue: { current: null } };
+			const find = vi.fn(async () => ({ encoded: 'x' }));
+			const createTracks = vi.fn(async (rest: unknown[]) => rest);
+			const enqueueTrack = vi.fn();
+			Object.assign(container, {
+				crawler: { fetchChart: vi.fn(async () => ({ id: 'melon', fetchedAt: 1, entries })) },
+				audio: { getPlayer: () => player },
+				chartTracks: { find, createTracks },
+				audioService: { enqueueTrack },
+				playerNotifier: { updateController: vi.fn() }
+			});
+			Object.assign(playlistPlayback, {
+				playSavedTracks: vi.fn(async (_context: unknown, tracks: { resolve(node: unknown, user: unknown): Promise<unknown> }[]) => {
+					await tracks[0]!.resolve({}, {});
+				})
+			});
+			harness.receive!(send({ kind: 'play-chart', chartId: 'melon', count: 3 }));
+			await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+			expect(publish.mock.calls[0][1]).toMatchObject({ play: { status: 'started', title: '멜론 TOP100', count: 3 } });
+			expect(find).toHaveBeenCalledOnce();
+			expect(enqueueTrack).toHaveBeenCalledExactlyOnceWith(player, entries.slice(1, 3));
+		});
+
 		it('음성 채널에 없으면 곡을 추가하지 않아요', async () => {
 			const { publish, playlistPlayback } = setup({ voiceChannelId: null });
 			harness.receive!(send());

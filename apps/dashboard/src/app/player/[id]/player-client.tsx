@@ -105,7 +105,7 @@ function TrackRow({
 	);
 }
 
-export type LibraryTab = "top" | "recent" | "playlists";
+export type LibraryTab = "top" | "recent" | "playlists" | "chart";
 
 export function LibraryTabs({ value, onChange }: { value: LibraryTab; onChange: (tab: LibraryTab) => void }) {
 	return (
@@ -114,6 +114,7 @@ export function LibraryTabs({ value, onChange }: { value: LibraryTab; onChange: 
 				<TabsTrigger value="top" className="px-1 pointer-coarse:min-h-11">많이 듣는 곡</TabsTrigger>
 				<TabsTrigger value="recent" className="px-1 pointer-coarse:min-h-11">최근 재생</TabsTrigger>
 				<TabsTrigger value="playlists" className="px-1 pointer-coarse:min-h-11">내 플레이리스트</TabsTrigger>
+				<TabsTrigger value="chart" className="px-1 pointer-coarse:min-h-11">차트</TabsTrigger>
 			</TabsList>
 		</Tabs>
 	);

@@ -5,6 +5,7 @@ import {
 	type CrawlerLyricsResponse,
 	type LyricsProvider
 } from '@sirubot/utils/crawlerContract';
+import { musicChartSchema, type MusicChart, type MusicChartId } from '@sirubot/utils/charts';
 import type { DailyHoroscope } from '@sirubot/utils/dataApiContract';
 import type { LyricsTrackQuery } from '@sirubot/utils/lyricsQuery';
 import type { z } from 'zod';
@@ -13,6 +14,7 @@ import { getLogger } from '../utils/logger.ts';
 const logger = getLogger('crawler-client');
 
 const OHAASA_TIMEOUT_MS = 30_000;
+const CHART_TIMEOUT_MS = 5_000;
 const LYRICS_TIMEOUT_MS = 12_000;
 const PROVIDERS_TIMEOUT_MS = 2_000;
 const PROVIDERS_TTL_MS = 60_000;
@@ -41,6 +43,10 @@ async function crawlerGet<T>(path: string, schema: z.ZodType<T>, timeoutMs: numb
 
 export function fetchOhaasaRaw(): Promise<DailyHoroscope> {
 	return crawlerGet('/v1/ohaasa/raw', ohaasaRawSchema, OHAASA_TIMEOUT_MS);
+}
+
+export function fetchMusicChart(id: MusicChartId): Promise<MusicChart> {
+	return crawlerGet(`/v1/charts/${id}`, musicChartSchema, CHART_TIMEOUT_MS);
 }
 
 const lyrics = (params: URLSearchParams) => crawlerGet(`/v1/lyrics?${params}`, crawlerLyricsResponseSchema, LYRICS_TIMEOUT_MS);
