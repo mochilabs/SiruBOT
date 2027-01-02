@@ -106,16 +106,16 @@ describe('링크로 가져오기 화면', () => {
 
 	it('보관함과 목록 화면의 기존 버튼 줄에 들어가고 한 줄 5개를 넘지 않아요', () => {
 		const list = playlistLibraryView('s', { kind: 'list', page: 0 }, playlists.slice(0, 2) as Lists, null).toJSON();
-		expect(rows(list)).toEqual([['open'], ['create', 'import']]);
+		expect(rows(list)).toEqual([['create', 'import'], ['open']]);
 		const detail = { playlist: playlists[0], tracks: entries.slice(0, 2) } as unknown as Detail;
 		const tracks = playlistLibraryView('s', { kind: 'tracks', playlistId: 'p0', page: 0 }, playlists as Lists, detail).toJSON();
-		expect(rows(tracks)).toEqual([['playTrack'], ['play', 'add', 'import'], ['home', 'removePick', 'delete']]);
+		expect(rows(tracks)).toEqual([['play', 'add', 'import'], ['playTrack'], ['home', 'removePick', 'delete']]);
 	});
 
 	it('곡 빼기를 누른 화면에서만 고른 곡을 빼요', () => {
 		const detail = { playlist: playlists[0], tracks: entries.slice(0, 2) } as unknown as Detail;
 		const view = playlistLibraryView('s', { kind: 'removePick', playlistId: 'p0', page: 0 }, playlists as Lists, detail).toJSON();
-		expect(rows(view)).toEqual([['remove'], ['cancel']]);
+		expect(rows(view)).toEqual([['cancel'], ['remove']]);
 	});
 
 	it('주소를 꼭 받는 입력 하나만 물어봐요', () => {

@@ -13,6 +13,7 @@ import type { Player, Track, UnresolvedTrack } from 'lavalink-client';
 import { getUserQueuedTracks } from '../../lavalink/autoPlayRelated.ts';
 import { requesterIdOf } from '../../lavalink/requester.ts';
 import { josa } from '../../../../lib/josa.ts';
+import { listRow, pageText } from '../../../../lib/listRow.ts';
 import { lineNumber, truncateText } from '../../../../lib/text.ts';
 import { queueSelectionValue, queueVersion } from '../utils/queueSelection.ts';
 import { clampQueuePage, queueViewId } from '../utils/queueViewId.ts';
@@ -64,11 +65,22 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 		(track, index) =>
 			`${lineNumber(start + index + 1)} ${formatTrack(track as Track, { showLength: false, withMarkdownURL: true, cleanTitle: true })}${lengthSuffix(track)}`
 	);
-	const footer = [totalPages > 1 ? `${page}/${totalPages}쪽` : null, `총 ${tracks.length}곡`, remaining].filter(Boolean).join(', ');
+	const footer = [pageText(page, totalPages), `총 ${tracks.length}곡`, remaining].filter(Boolean).join(', ');
 
 	const container = createContainer();
 	if (feedback) container.addTextDisplayComponents((text) => text.setContent(feedback));
 	container.addTextDisplayComponents((text) => text.setContent([`### ${emoji('queue')} 대기열 목록`, ...lines, `-# ${footer}`].join('\n')));
+
+	const actions = [
+		button(queueViewId.encode('add', { ownerId, page }), '노래 추가', ButtonStyle.Primary).setEmoji(emoji('inbox_tray')),
+		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
+			.setEmoji(emoji('shuffle'))
+			.setDisabled(tracks.length < 2),
+		button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)
+	];
+	container.addActionRowComponents(
+		listRow({ page, pages: totalPages, turnId: (target) => queueViewId.encode('page', { ownerId, page: target }), actions })
+	);
 
 	const version = queueVersion(player);
 	if (pageTracks.length > 0) {
@@ -87,25 +99,6 @@ export function queueList({ player, page: requestedPage, ownerId, feedback }: Qu
 			)
 		);
 	}
-	const buttons = [
-		button(queueViewId.encode('add', { ownerId, page }), '노래 추가').setEmoji(emoji('inbox_tray')),
-		button(queueViewId.encode('shuffle', { ownerId, page }), '셔플')
-			.setEmoji(emoji('shuffle'))
-			.setDisabled(tracks.length < 2),
-		button(queueViewId.encode('clear', { ownerId, page }), '비우기', ButtonStyle.Danger)
-	];
-	if (totalPages > 1) {
-		const pageButton = (target: number, icon: string) =>
-			new ButtonBuilder()
-				.setCustomId(queueViewId.encode('page', { ownerId, page: target }))
-				.setEmoji(icon)
-				.setStyle(ButtonStyle.Secondary);
-		buttons.unshift(
-			pageButton(page - 1, emoji('page_prev')).setDisabled(page <= 1),
-			pageButton(page + 1, emoji('page_next')).setDisabled(page >= totalPages)
-		);
-	}
-	container.addActionRowComponents(row(...buttons));
 	if (countBy(tracks, ownerId) >= 2) {
 		container.addActionRowComponents(row(button(queueViewId.encode('mine', { ownerId, page }), '내 곡 모두 빼기')));
 	}

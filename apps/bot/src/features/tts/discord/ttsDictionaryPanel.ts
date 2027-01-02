@@ -19,6 +19,7 @@ import { createComponentSession } from '../../../lib/componentSession.ts';
 import { expiredScreen } from '../../../lib/expiredScreen.ts';
 import { canManageGuild, missingPermissionMessage } from '../../../lib/manageGuild.ts';
 import { notice } from '../../../lib/notice.ts';
+import { listRow, pageText } from '../../../lib/listRow.ts';
 import { truncateText } from '../../../lib/text.ts';
 import {
 	TTS_PRONUNCIATION_MAX_ENTRIES,
@@ -33,8 +34,7 @@ const PAGE_SIZE = 10;
 const V2 = { flags: [MessageFlags.IsComponentsV2] as const, allowedMentions: { parse: [] } };
 
 const lastPageOf = (count: number) => Math.max(0, Math.ceil(count / PAGE_SIZE) - 1);
-const button = (action: 'add' | 'prev' | 'next' | 'home') =>
-	new ButtonBuilder().setCustomId(ttsDictionaryId.encode(action)).setStyle(ButtonStyle.Secondary);
+const button = (action: 'add' | 'home') => new ButtonBuilder().setCustomId(ttsDictionaryId.encode(action)).setStyle(ButtonStyle.Secondary);
 
 export interface DictionaryViewProps {
 	entries: TtsPronunciationEntry[];
@@ -45,13 +45,18 @@ export interface DictionaryViewProps {
 
 export function dictionaryView({ entries, page, canManage, feedback }: DictionaryViewProps) {
 	const shown = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+	const pages = lastPageOf(entries.length) + 1;
 	const empty = canManage ? '등록된 발음이 없어요. 아래 버튼으로 추가해 주세요.' : '등록된 발음이 없어요.';
 	const lines = [
 		feedback,
 		`### ${emoji('speech')} 발음 사전 (${entries.length}/${TTS_PRONUNCIATION_MAX_ENTRIES})`,
-		...(shown.length > 0 ? shown.map((entry) => `\`${entry.term}\` → ${entry.reading}`) : [empty])
+		...(shown.length > 0 ? shown.map((entry) => `\`${entry.term}\` → ${entry.reading}`) : [empty]),
+		pages > 1 ? `-# ${pageText(page + 1, pages)}` : null
 	];
 	const view = notice(lines.filter(Boolean).join('\n'));
+	const actions = [button('home').setLabel('내 목소리로')];
+	if (canManage) actions.unshift(button('add').setLabel('단어 추가').setEmoji(emoji('inbox_tray')).setStyle(ButtonStyle.Primary));
+	view.addActionRowComponents(listRow({ page: page + 1, pages, turnId: (_page, direction) => ttsDictionaryId.encode(direction), actions }));
 	if (canManage && shown.length > 0) {
 		view.addActionRowComponents(
 			new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
@@ -62,19 +67,7 @@ export function dictionaryView({ entries, page, canManage, feedback }: Dictionar
 			)
 		);
 	}
-	const actions = [button('home').setLabel('내 목소리로')];
-	if (canManage) actions.unshift(button('add').setLabel('단어 추가').setEmoji(emoji('inbox_tray')).setStyle(ButtonStyle.Primary));
-	if (entries.length > PAGE_SIZE) {
-		actions.unshift(
-			button('prev')
-				.setEmoji(emoji('page_prev'))
-				.setDisabled(page === 0),
-			button('next')
-				.setEmoji(emoji('page_next'))
-				.setDisabled(page >= lastPageOf(entries.length))
-		);
-	}
-	return view.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(actions));
+	return view;
 }
 
 function input(customId: string, label: string, maxLength: number) {

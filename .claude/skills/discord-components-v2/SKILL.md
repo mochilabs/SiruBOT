@@ -35,13 +35,16 @@ Detailed examples, builder methods, and caveats per component live in [`referenc
 | Component | Builder | Purpose |
 |-----------|---------|---------|
 | Text Display | `TextDisplayBuilder` | Markdown-formatted text; replaces `content`. |
-| Section | `SectionBuilder` | 1–3 text displays + one accessory (thumbnail **or** button). |
+| Section | `SectionBuilder` | 1–3 text displays + one accessory (thumbnail, button **or** overflow menu). |
 | Thumbnail | `ThumbnailBuilder` | Image accessory inside a Section (alt text, spoiler). |
 | Media Gallery | `MediaGalleryBuilder` / `MediaGalleryItemBuilder` | Grid of up to 10 media items. |
 | File | `FileBuilder` | Displays a single uploaded file in the message body. |
 | Separator | `SeparatorBuilder` | Vertical padding and optional divider. |
 | Container | `ContainerBuilder` | Rounded box grouping child components, optional accent color/spoiler. |
+| Collapsible | `CollapsibleBuilder` / `CollapsibleItemBuilder` | 1–10 fold-out items, opened on the reader's own client. |
+| Overflow Menu | `OverflowMenuBuilder` / `OverflowMenuGroupBuilder` / `MenuActionItemBuilder` | A `⋯` button holding up to 8 actions. |
 | Button | `ButtonBuilder` | Link or interaction accessory/control. |
+| Modal inputs | `LabelBuilder` + Text Input, selects, File Upload, Radio Group, Checkbox, Checkbox Group, Color Picker | Modal only; each input sits in its own Label. |
 | Select Menu | `ChannelSelectMenuBuilder` etc. | Interactive dropdowns (channel/user/role/string/mentionable). |
 
 ## Usage pattern

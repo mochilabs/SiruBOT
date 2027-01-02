@@ -15,6 +15,7 @@ import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
+import { listRow, pageText } from '../../../../lib/listRow.ts';
 import { fitName, fitWidth, lineNumber, truncateText } from '../../../../lib/text.ts';
 import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 
@@ -108,25 +109,8 @@ export function playlistLibraryView(
 				.setThumbnailAccessory((thumbnail) => thumbnail.setURL(cover).setDescription(`${truncateText(playlist.name, 80)} 대표 그림`))
 		);
 	};
-	const addPager = (page: number, pages: number) => {
-		if (pages <= 1) return;
-		const arrow = (action: 'prev' | 'next', icon: string) =>
-			new ButtonBuilder()
-				.setCustomId(libraryId.encode(action, { sessionId: id }))
-				.setEmoji(icon)
-				.setStyle(ButtonStyle.Secondary);
-		view.addActionRowComponents(
-			buttons(
-				arrow('prev', emoji('page_prev')).setDisabled(page === 0),
-				new ButtonBuilder()
-					.setCustomId(libraryId.encode('page', { sessionId: id }))
-					.setLabel(`${page + 1}/${pages}`)
-					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(true),
-				arrow('next', emoji('page_next')).setDisabled(page + 1 >= pages)
-			)
-		);
-	};
+	const pager = (page: number, pages: number, ...actions: ButtonBuilder[]) =>
+		listRow({ page: page + 1, pages, turnId: (_page, direction) => libraryId.encode(direction, { sessionId: id }), actions });
 
 	if (state.kind === 'list') {
 		const pages = libraryPageCount(state, playlists.length);
@@ -134,7 +118,7 @@ export function playlistLibraryView(
 		const shown = libraryListPage(page, playlists);
 		view.addTextDisplayComponents((text) =>
 			text.setContent(
-				`### ${emoji('folder')} 내 음악 보관함\n${shown.length ? `-# 플레이리스트 ${playlists.length}개` : '아직 플레이리스트가 없어요. 새로 만들어 보세요.'}`
+				`### ${emoji('folder')} 내 음악 보관함\n${shown.length ? `-# ${[`플레이리스트 ${playlists.length}개`, pageText(page + 1, pages)].filter(Boolean).join(', ')}` : '아직 플레이리스트가 없어요. 새로 만들어 보세요.'}`
 			)
 		);
 		addSeparator(view);
@@ -152,8 +136,16 @@ export function playlistLibraryView(
 					.join('\n')
 			);
 		}
+		if (shown.length) addSeparator(view);
+		view.addActionRowComponents(
+			pager(
+				page,
+				pages,
+				button('create', '새 플레이리스트', ButtonStyle.Primary).setEmoji(emoji('folder')),
+				button('import', '링크로 가져오기').setEmoji(emoji('link'))
+			)
+		);
 		if (shown.length) {
-			addSeparator(view);
 			view.addActionRowComponents(
 				select(
 					'open',
@@ -166,10 +158,6 @@ export function playlistLibraryView(
 				)
 			);
 		}
-		addPager(page, pages);
-		view.addActionRowComponents(
-			buttons(button('create', '새 플레이리스트').setEmoji(emoji('folder')), button('import', '링크로 가져오기').setEmoji(emoji('link')))
-		);
 		return view;
 	}
 
@@ -206,7 +194,7 @@ export function playlistLibraryView(
 		playlist,
 		[
 			removing ? `### ${emoji('trash')} ${label(playlist.name)}에서 뺄 곡을 골라요` : `### ${label(playlist.name)}`,
-			`-# ${tracks.length ? sizeText(tracks.length, totalMs) : '아직 곡이 없어요'}`,
+			`-# ${tracks.length ? [sizeText(tracks.length, totalMs), pageText(page + 1, pages)].filter(Boolean).join(', ') : '아직 곡이 없어요'}`,
 			description ? label(description, 160) : null
 		]
 			.filter(Boolean)
@@ -224,6 +212,17 @@ export function playlistLibraryView(
 				.join('\n') || '곡 추가 버튼으로 첫 곡을 담아 보세요.'
 		)
 	);
+	view.addActionRowComponents(
+		removing
+			? pager(page, pages, button('cancel', '돌아가기'))
+			: pager(
+					page,
+					pages,
+					button('play', '전체 재생', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
+					button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
+					button('import', '링크로 가져오기').setEmoji(emoji('link'))
+				)
+	);
 	if (named.length) {
 		view.addActionRowComponents(
 			select(
@@ -237,20 +236,7 @@ export function playlistLibraryView(
 			)
 		);
 	}
-	if (removing) {
-		addPager(page, pages);
-		view.addActionRowComponents(buttons(button('cancel', '돌아가기')));
-		return view;
-	}
-	addPager(page, pages);
-	addSeparator(view);
-	view.addActionRowComponents(
-		buttons(
-			button('play', '전체 재생', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
-			button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
-			button('import', '링크로 가져오기').setEmoji(emoji('link'))
-		)
-	);
+	if (removing) return view;
 	const manage = [button('home', '보관함으로'), button('removePick', '곡 빼기').setDisabled(!tracks.length)];
 	if (playlist.name !== FAVORITES_PLAYLIST_NAME) manage.push(button('delete', '목록 지우기', ButtonStyle.Danger));
 	view.addActionRowComponents(buttons(...manage));
