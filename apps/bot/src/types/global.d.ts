@@ -47,7 +47,7 @@ declare module '@sapphire/pieces' {
 		sponsorBlockService: SponsorBlockService;
 		voiceServerHistory: VoiceServerHistory;
 		playlistPlayback: PlaylistPlayback;
-		chartTracks: import('../features/music/index.ts').ChartTrackResolver;
+		chartTracks: import('../features/music/index.ts').ChartTracks;
 		voteSkip: VoteSkipService;
 		ttsService: import('../features/tts/index.ts').TtsService;
 		ttsUserSettings: import('../features/tts/index.ts').TtsUserSettingsService;

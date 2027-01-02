@@ -22,7 +22,7 @@ export { assertSafeMusicQuery } from './application/queryGuard.ts';
 export { MixerService } from './application/mixerService.ts';
 export { playbackMessages } from './discord/playbackMessages.ts';
 export { createPlaylistPlayback, type PlaylistPlayback } from './application/playlistPlayback.ts';
-export { ChartTrackResolver } from './application/chartTracks.ts';
+export { ChartTracks } from './application/chartTracks.ts';
 export { SponsorBlockService } from './application/sponsorBlockService.ts';
 export { VoiceServerHistory } from './application/voiceServerHistory.ts';
 export { setMusicPanelChannel, type PanelChannelDeps } from './application/panelChannel.ts';
