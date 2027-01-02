@@ -137,6 +137,7 @@ function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: st
         state={player}
         guildId={guildId}
         unavailable={unavailable}
+        receivedAt={receivedAt}
       />
       {!compact && (
         <p className="text-xs text-muted-foreground">

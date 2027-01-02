@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { m } from "framer-motion";
 import { Info } from "lucide-react";
 
-import { PopIn } from "@/components/motion/primitives";
-import { Portal, usePopoverCoords } from "@/components/overlay/portal";
 import { Button } from "@/components/ui/button";
 
 const COPY = {
@@ -109,54 +107,35 @@ function SilenceSkipGraph() {
 	);
 }
 
-const PANEL_WIDTH = 288;
-
 export function MixerInfoTip({ kind }: { kind: MixerInfoKind }) {
-	const [open, setOpen] = useState(false);
-	const triggerRef = useRef<HTMLButtonElement>(null);
-	const coords = usePopoverCoords(triggerRef, open);
 	const copy = COPY[kind];
 
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setOpen(false);
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [open]);
-
-	const left = Math.min(coords.left, Math.max(8, coords.left + coords.rightSpace - PANEL_WIDTH - 8));
-
 	return (
-		<>
-			<Button
-				ref={triggerRef}
-				variant="ghost"
-				size="icon-xs"
-				className="text-muted-foreground hover:text-foreground pointer-coarse:size-11"
-				icon={<Info size={14} aria-hidden />}
-				onClick={() => setOpen((v) => !v)}
-				aria-expanded={open}
-				aria-label={open ? `${copy.title} 설명 닫기` : copy.buttonLabel}
+		<Popover.Root>
+			<Popover.Trigger
+				render={
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						className="text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+						icon={<Info size={14} aria-hidden />}
+						aria-label={copy.buttonLabel}
+					/>
+				}
 			/>
-
-			<Portal>
-				{open && <div className="fixed inset-0 z-(--z-overlay)" onClick={() => setOpen(false)} aria-hidden />}
-				<PopIn
-					show={open && coords.top > 0}
-					className="fixed z-(--z-popover-high) w-72 rounded-menu border-0 bg-popover p-3.5 shadow-2xl"
-					style={{ top: coords.top + 8, left }}
-					role="dialog"
-					aria-label={`${copy.title} 설명`}
-				>
-							<p className="text-sm font-bold text-foreground">{copy.title}</p>
-							<p className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">{copy.description}</p>
-							<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <SilenceSkipGraph />}</div>
-							<GraphLegend center={kind === "crossfade" ? "겹치는 구간" : "공백 0초"} centerTone={kind === "crossfade"} />
-							{"caption" in copy && copy.caption && <p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>}
-				</PopIn>
-			</Portal>
-		</>
+			<Popover.Portal>
+				<Popover.Positioner sideOffset={8} align="start" collisionPadding={8} className="isolate z-(--z-popover-high) outline-none">
+					<Popover.Popup className="pop-in w-72 origin-(--transform-origin) rounded-menu border-0 bg-popover p-3.5 text-popover-foreground shadow-2xl outline-none">
+						<Popover.Title className="text-sm font-bold text-foreground">{copy.title}</Popover.Title>
+						<Popover.Description className="mt-1 text-xs font-medium leading-relaxed text-muted-foreground">
+							{copy.description}
+						</Popover.Description>
+						<div className="mt-2.5">{kind === "crossfade" ? <CrossfadeGraph /> : <SilenceSkipGraph />}</div>
+						<GraphLegend center={kind === "crossfade" ? "겹치는 구간" : "공백 0초"} centerTone={kind === "crossfade"} />
+						{"caption" in copy && copy.caption && <p className="mt-1.5 text-sm text-muted-foreground">{copy.caption}</p>}
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
 	);
 }

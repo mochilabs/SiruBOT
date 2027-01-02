@@ -31,22 +31,23 @@ export function useLivePlayer(guildId: string, enabled = true) {
   }, []);
 
   const [snapshotReceivedAt, setSnapshotReceivedAt] = useState(() => Date.now());
-  const swr = useGuildResource<LivePayload>(guildId, "/live", {
+  const { data: swrData, error, isLoading, mutate } = useGuildResource<LivePayload>(guildId, "/live", {
     fetcher: liveFetcher,
+    enabled: enabled,
     refreshInterval: enabled && mode === "polling" ? FALLBACK_POLL_INTERVAL_MS : 0,
   });
-  const { data: swrData, mutate } = swr;
   useEffect(() => {
     if (swrData) setSnapshotReceivedAt(Date.now());
   }, [swrData]);
 
   useEffect(() => {
     const revalidateOnReturn = () => {
+      if (!enabled) return;
       if (document.visibilityState === "visible") void mutate();
     };
     document.addEventListener("visibilitychange", revalidateOnReturn);
     return () => document.removeEventListener("visibilitychange", revalidateOnReturn);
-  }, [mutate]);
+  }, [enabled, mutate]);
 
   const preferStream = mode === "stream" && stream.payload !== null;
   const data = preferStream ? stream.payload : swrData;
@@ -79,8 +80,8 @@ export function useLivePlayer(guildId: string, enabled = true) {
     unavailable: Boolean(player?.stale) || reconnecting,
     showStaleNotice: Boolean(player?.stale) || showReconnecting,
     streamHasData: stream.payload !== null,
-    error: swr.error,
-    isLoading: swr.isLoading,
+    error,
+    isLoading,
     mutate,
   };
 }

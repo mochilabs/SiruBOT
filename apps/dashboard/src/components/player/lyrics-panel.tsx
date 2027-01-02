@@ -11,7 +11,7 @@ import { TextSwap } from "@/components/motion/text-swap";
 import { createApiFetcher, useGuildResource } from "@/lib/swr";
 import { cn } from "@/lib/utils";
 
-import { interpolatedPositionMs } from "./live-progress-bar";
+import { interpolatedPositionMs, isPositionAdvancing } from "./live-progress-bar";
 import {
   changesSpeed,
   type KaraokeLyrics,
@@ -124,6 +124,45 @@ export function LyricsPanel({ state, receivedAt, guildId, unavailable }: LyricsP
   );
 }
 
+type LyricsFollowProps = {
+  lyrics: KaraokeLyrics;
+  translation: LyricsPayload["translation"];
+  state: LivePlayerState;
+  receivedAt: number;
+  unavailable: boolean;
+};
+
+/**
+ * 동기화 가사의 현재 줄을 따라가요. 재생이 멈춘 동안은 프레임마다 계산하지 않고
+ * 상태 프레임이 바뀔 때 한 번만 다시 계산해요.
+ */
+function useLyricsActiveLine({ lyrics, state, receivedAt, unavailable }: Omit<LyricsFollowProps, "translation">): number {
+  const [activeLine, setActiveLine] = useState(-1);
+  const stateRef = useRef({ state, receivedAt, unavailable });
+  useLayoutEffect(() => {
+    stateRef.current = { state, receivedAt, unavailable };
+  });
+  useEffect(() => {
+    if (!lyrics.synced) return;
+    const current = stateRef.current;
+    const snapshot = current.unavailable ? { ...current.state, stale: true } : current.state;
+    if (!isPositionAdvancing(snapshot)) {
+      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt, Date.now())));
+      return;
+    }
+    let raf = 0;
+    const tick = () => {
+      const now = stateRef.current;
+      const nowSnapshot = now.unavailable ? { ...now.state, stale: true } : now.state;
+      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(nowSnapshot, now.receivedAt, Date.now())));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [lyrics, state]);
+  return activeLine;
+}
+
 function CollapsedLine({
   id,
   lyrics,
@@ -135,31 +174,12 @@ function CollapsedLine({
   id: string;
   lyrics: KaraokeLyrics;
   translation: LyricsPayload["translation"];
-  state: LivePlayerState;
-  receivedAt: number;
-  unavailable: boolean;
-}) {
+} & LyricsFollowProps) {
   const [viewMode, setViewMode] = useState<LyricsViewMode>("both");
   useEffect(() => {
     setViewMode(readLyricsViewMode());
   }, []);
-  const [activeLine, setActiveLine] = useState(-1);
-  const stateRef = useRef({ state, receivedAt, unavailable });
-  useLayoutEffect(() => {
-    stateRef.current = { state, receivedAt, unavailable };
-  });
-  useEffect(() => {
-    if (!lyrics.synced) return;
-    let raf = 0;
-    const tick = () => {
-      const current = stateRef.current;
-      const snapshot = current.unavailable ? { ...current.state, stale: true } : current.state;
-      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt, Date.now())));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [lyrics]);
+  const activeLine = useLyricsActiveLine({ lyrics, state, receivedAt, unavailable });
 
   const text = lyrics.synced
     ? (lyrics.lines[activeLine]?.text ?? "")
@@ -187,19 +207,7 @@ function LyricsFrame({ children, controls }: { children: React.ReactNode; contro
   );
 }
 
-function LyricsBody({
-  lyrics,
-  translation,
-  state,
-  receivedAt,
-  unavailable,
-}: {
-  lyrics: KaraokeLyrics;
-  translation: LyricsPayload["translation"];
-  state: LivePlayerState;
-  receivedAt: number;
-  unavailable: boolean;
-}) {
+function LyricsBody({ lyrics, translation, state, receivedAt, unavailable }: LyricsFollowProps) {
   const translationLines = translation?.status === "ready" ? translation.lines : null;
   const translationPending = translation?.status === "pending";
   const [viewMode, setViewMode] = useState<LyricsViewMode>("both");
@@ -212,28 +220,11 @@ function LyricsBody({
   };
   const showOriginal = !translationLines || viewMode !== "translation";
   const showTranslation = Boolean(translationLines) && viewMode !== "original";
-  const [activeLine, setActiveLine] = useState(-1);
+  const activeLine = useLyricsActiveLine({ lyrics, state, receivedAt, unavailable });
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Array<HTMLLIElement | null>>([]);
   const pausedUntilRef = useRef(0);
   const firstScrollRef = useRef(true);
-
-  const stateRef = useRef({ state, receivedAt, unavailable });
-  useLayoutEffect(() => {
-    stateRef.current = { state, receivedAt, unavailable };
-  });
-  useEffect(() => {
-    if (!lyrics.synced) return;
-    let raf = 0;
-    const tick = () => {
-      const current = stateRef.current;
-      const snapshot = current.unavailable ? { ...current.state, stale: true } : current.state;
-      setActiveLine(findActiveLineIndex(lyrics.lines, interpolatedPositionMs(snapshot, current.receivedAt, Date.now())));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [lyrics]);
 
   useEffect(() => {
     const container = containerRef.current;

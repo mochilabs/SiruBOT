@@ -9,6 +9,26 @@ const MIN_SATURATION = 0.2;
 const MIN_COLORFUL_RATIO = 0.08;
 
 const cache = new Map<string, string | null>();
+/** 앨범아트는 세션마다 수백 장이 흘러가니 캐시는 LRU로 100건만 유지해요 */
+const CACHE_LIMIT = 100;
+
+function cacheGet(url: string): string | null | undefined {
+  const color = cache.get(url);
+  if (color === undefined) return undefined;
+  // get이 실제 접근 패턴이라서 히트면 뒤로 옮겨 진짜 LRU가 되게 해요
+  cache.delete(url);
+  cache.set(url, color);
+  return color;
+}
+
+function cacheSet(url: string, color: string | null): void {
+  if (cache.has(url)) cache.delete(url);
+  else if (cache.size >= CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(url, color);
+}
 
 function extractColor(img: HTMLImageElement): string | null {
   const canvas = document.createElement("canvas");
@@ -54,13 +74,15 @@ export function useArtworkColor(url: string | null): string | null {
 
   useEffect(() => {
     if (!url) return;
-    if (cache.has(url)) {
-      setState({ url, color: cache.get(url) ?? null });
+    const cached = cacheGet(url);
+    if (cached !== undefined) {
+      setState({ url, color: cached });
       return;
     }
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
     img.onload = () => {
       let color: string | null = null;
       try {
@@ -68,11 +90,11 @@ export function useArtworkColor(url: string | null): string | null {
       } catch {
         color = null;
       }
-      cache.set(url, color);
+      cacheSet(url, color);
       if (!cancelled) setState({ url, color });
     };
     img.onerror = () => {
-      cache.set(url, null);
+      cacheSet(url, null);
       if (!cancelled) setState({ url, color: null });
     };
     img.src = url;

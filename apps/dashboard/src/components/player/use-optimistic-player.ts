@@ -17,41 +17,39 @@ const REPEAT_MODES = 3;
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: "track", track: "queue", queue: "off" };
 
-interface Guess {
-  paused: boolean | null;
-  repeat: RepeatMode | null;
-}
-
 export function useOptimisticPlayer(
   guildId: string,
   state: Pick<LivePlayerState, "paused" | "repeatMode">,
   onError: (message: string) => void,
 ) {
-  const [guess, setGuess] = useState<Guess>({ paused: null, repeat: null });
+  const [guessPaused, setGuessPaused] = useState<boolean | null>(null);
+  const [guessRepeat, setGuessRepeat] = useState<RepeatMode | null>(null);
   const [slow, setSlow] = useState<ReadonlySet<OneShotAction>>(new Set());
 
   const chainRef = useRef<Promise<unknown>>(Promise.resolve());
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
-  const displayedPaused = guess.paused ?? state.paused;
-  const displayedRepeat = guess.repeat ?? state.repeatMode;
+  const displayedPaused = guessPaused ?? state.paused;
+  const displayedRepeat = guessRepeat ?? state.repeatMode;
   const displayedRef = useRef({ paused: displayedPaused, repeat: displayedRepeat });
   displayedRef.current = { paused: displayedPaused, repeat: displayedRepeat };
 
   useEffect(() => {
-    setGuess((prev) => {
-      const paused = prev.paused === state.paused ? null : prev.paused;
-      const repeat = prev.repeat === state.repeatMode ? null : prev.repeat;
-      return paused === prev.paused && repeat === prev.repeat ? prev : { paused, repeat };
-    });
-  }, [state.paused, state.repeatMode]);
+    setGuessPaused(null);
+    setGuessRepeat(null);
+  }, [guildId]);
 
   useEffect(() => {
-    if (guess.paused === null && guess.repeat === null) return;
-    const timer = setTimeout(() => setGuess({ paused: null, repeat: null }), CONFIRM_TIMEOUT_MS);
+    if (guessPaused === null) return;
+    const timer = setTimeout(() => setGuessPaused(null), CONFIRM_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [guess]);
+  }, [guessPaused]);
+  useEffect(() => {
+    if (guessRepeat === null) return;
+    const timer = setTimeout(() => setGuessRepeat(null), CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [guessRepeat]);
 
   const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const run = chainRef.current.then(task, task);
@@ -72,18 +70,27 @@ export function useOptimisticPlayer(
   const pauseTargetRef = useRef(false);
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const cancelPendingPause = useCallback(() => {
+    if (pauseTimerRef.current) {
+      clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    pauseBaseRef.current = null;
+    pauseTargetRef.current = false;
+  }, []);
+
   const flushPause = useCallback(() => {
     pauseTimerRef.current = null;
     const base = pauseBaseRef.current;
     const target = pauseTargetRef.current;
     pauseBaseRef.current = null;
     if (base === null || base === target) {
-      if (base !== null) setGuess((prev) => ({ ...prev, paused: null }));
+      if (base !== null) setGuessPaused(null);
       return;
     }
     void enqueue(async () => {
       const ok = await send(target ? "pause" : "resume", undefined, "명령을 전달하지 못했어요.");
-      if (!ok) setGuess((prev) => ({ ...prev, paused: null }));
+      if (!ok) setGuessPaused(null);
     });
   }, [enqueue, send]);
 
@@ -98,12 +105,19 @@ export function useOptimisticPlayer(
 
   const togglePause = useCallback(() => {
     const nextPaused = !displayedRef.current.paused;
-    setGuess((prev) => ({ ...prev, paused: nextPaused }));
+    setGuessPaused(nextPaused);
     if (pauseBaseRef.current === null) pauseBaseRef.current = displayedRef.current.paused;
     pauseTargetRef.current = nextPaused;
     if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
     pauseTimerRef.current = setTimeout(flushPause, PAUSE_SEND_DEBOUNCE_MS);
   }, [flushPause]);
+
+  // 서버 상태가 추정과 같아짐 = 확인 완료: 디바운스 대기 중이 아닐 때만 추정을 지워요.
+  useEffect(() => {
+    if (guessPaused === null || guessPaused !== state.paused || pauseTimerRef.current !== null) return;
+    cancelPendingPause();
+    setGuessPaused(null);
+  }, [cancelPendingPause, guessPaused, state.paused]);
 
   const repeatClicksRef = useRef(0);
   const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -113,14 +127,14 @@ export function useOptimisticPlayer(
     const steps = repeatClicksRef.current % REPEAT_MODES;
     repeatClicksRef.current = 0;
     if (steps === 0) {
-      setGuess((prev) => ({ ...prev, repeat: null }));
+      setGuessRepeat(null);
       return;
     }
     void enqueue(async () => {
       for (let i = 0; i < steps; i += 1) {
         const ok = await send("repeat", undefined, "반복 설정을 바꾸지 못했어요.");
         if (!ok) {
-          setGuess((prev) => ({ ...prev, repeat: null }));
+          setGuessRepeat(null);
           return;
         }
       }
@@ -138,11 +152,21 @@ export function useOptimisticPlayer(
 
   const cycleRepeat = useCallback(() => {
     const nextRepeat = NEXT_REPEAT[displayedRef.current.repeat];
-    setGuess((prev) => ({ ...prev, repeat: nextRepeat }));
+    setGuessRepeat(nextRepeat);
     repeatClicksRef.current += 1;
     if (repeatTimerRef.current) clearTimeout(repeatTimerRef.current);
     repeatTimerRef.current = setTimeout(flushRepeat, REPEAT_SEND_DEBOUNCE_MS);
   }, [flushRepeat]);
+
+  useEffect(() => {
+    if (guessRepeat === null || guessRepeat !== state.repeatMode) return;
+    if (repeatTimerRef.current) {
+      clearTimeout(repeatTimerRef.current);
+      repeatTimerRef.current = null;
+    }
+    repeatClicksRef.current = 0;
+    setGuessRepeat(null);
+  }, [guessRepeat, state.repeatMode]);
 
   const runOneShot = useCallback(
     (action: OneShotAction, failure: string) => {

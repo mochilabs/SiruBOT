@@ -40,8 +40,8 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 	const [pendingKey, setPendingKey] = useState<string | null>(null);
 
-	const { data: listData, error: listError, isLoading: listLoading } = useAuthedSWR<{ playlists: Playlist[] }>(open ? "/api/playlists" : null, "/playlists");
-	const { data: detail, error: detailError, isLoading: detailLoading } = useAuthedSWR<PlaylistDetailResponse>(
+	const { data: listData, error: listError, isLoading: listLoading, mutate: mutateList } = useAuthedSWR<{ playlists: Playlist[] }>(open ? "/api/playlists" : null, "/playlists");
+	const { data: detail, error: detailError, isLoading: detailLoading, mutate: mutateDetail } = useAuthedSWR<PlaylistDetailResponse>(
 		open && picking ? `/api/playlists/${picking.id}` : null,
 		"/playlists",
 	);
@@ -98,7 +98,10 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 			{listLoading ? (
 				skeleton
 			) : listError ? (
-				<p className="py-6 text-center text-sm text-destructive">플레이리스트를 불러오지 못했어요</p>
+				<div className="flex flex-col items-center gap-2 py-6">
+					<p className="text-sm text-destructive">플레이리스트를 불러오지 못했어요.</p>
+					<Button variant="secondary" size="sm" onClick={() => void mutateList()}>다시 시도</Button>
+				</div>
 			) : playlists.length === 0 ? (
 				<p className="py-6 text-center text-sm text-muted-foreground">재생할 수 있는 플레이리스트가 없어요. 곡이 담긴 플레이리스트를 먼저 만들어 주세요.</p>
 			) : (
@@ -123,17 +126,20 @@ export function PlaylistPlayPicker({ guildId, canPlay }: PlaylistPlayPickerProps
 	const pickView = picking && (
 		<div className="flex min-h-0 flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
-				<Button variant="ghost" size="sm" icon={<ArrowLeft size={14} aria-hidden />} onClick={() => { setPicking(null); setSelected(new Set()); }}>
-					{picking.name}
+				<Button variant="ghost" size="sm" className="min-w-0 max-w-full flex-1 shrink justify-start" icon={<ArrowLeft size={14} aria-hidden />} onClick={() => { setPicking(null); setSelected(new Set()); }}>
+					<span className="min-w-0 truncate">{picking.name}</span>
 				</Button>
-				<Button variant="ghost" size="sm" disabled={tracks.length === 0} onClick={toggleAll}>
+				<Button variant="ghost" size="sm" className="shrink-0" disabled={tracks.length === 0} onClick={toggleAll}>
 					{allSelected ? "선택 해제" : "모두 선택"}
 				</Button>
 			</div>
 			{detailLoading ? (
 				skeleton
 			) : detailError ? (
-				<p className="py-6 text-center text-sm text-destructive">곡 목록을 불러오지 못했어요.</p>
+				<div className="flex flex-col items-center gap-2 py-6">
+					<p className="text-sm text-destructive">곡 목록을 불러오지 못했어요.</p>
+					<Button variant="secondary" size="sm" onClick={() => void mutateDetail()}>다시 시도</Button>
+				</div>
 			) : (
 				<ul className="space-y-1">
 					{tracks.map((track) => {

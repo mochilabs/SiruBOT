@@ -10,6 +10,7 @@ import { PlayPauseIcon, RepeatModeIcon, SkipDirectionIcon, VolumeMuteIcon } from
 import { Portal } from "@/components/overlay/portal";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
+import { SafeArtwork } from "@/components/ui/safe-artwork";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/components/ui/toast";
 import { useNow } from "@/hooks/use-now";
@@ -52,13 +53,25 @@ export function NowPlaying({
   useEffect(() => {
     const node = sectionRef.current;
     if (!node) return;
-    const navbarPx = navbarHeight();
-    const observer = new IntersectionObserver(
-      ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < navbarPx),
-      { threshold: 1, rootMargin: `-${navbarPx}px 0px 0px 0px` },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | null = null;
+    const observe = () => {
+      observer?.disconnect();
+      const navbarPx = navbarHeight();
+      observer = new IntersectionObserver(
+        ([entry]) => setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < navbarPx),
+        { threshold: 0, rootMargin: `-${navbarPx}px 0px 0px 0px` },
+      );
+      observer.observe(node);
+    };
+    observe();
+    // 상단바 높이는 리사이즈·뷰포트에 따라 바뀌니 관찰자를 다시 세워요.
+    const chrome = document.querySelector<HTMLElement>('[data-site-chrome="top"]');
+    const resizeObserver = chrome && typeof ResizeObserver !== "undefined" ? new ResizeObserver(observe) : null;
+    resizeObserver?.observe(chrome!);
+    return () => {
+      observer?.disconnect();
+      resizeObserver?.disconnect();
+    };
   }, []);
   const artworkColor = useArtworkColor(state.artworkUrl ?? null);
   const unavailable = state.stale || (mode === "stream" && !connected);
@@ -68,6 +81,7 @@ export function NowPlaying({
   const [volumeOverride, setVolumeOverride] = useState<number | null>(null);
   const volumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const volumeHoldRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingVolumeRef = useRef<number | null>(null);
   const { data: voiceData, mutate: refreshVoiceContext } = useVoiceContext(guildId, {
     refreshInterval: VOICE_CONTEXT_REFRESH_MS,
   });
@@ -79,21 +93,39 @@ export function NowPlaying({
     void refreshVoiceContext();
   }, [refreshVoiceContext, state.trackUri]);
 
+  const { displayedPaused, displayedRepeat, slow, togglePause, cycleRepeat, runOneShot, sendQueued } = useOptimisticPlayer(
+    guildId,
+    state,
+    (message) => toast.error(message),
+  );
+  const sendQueuedRef = useRef(sendQueued);
+  useEffect(() => {
+    sendQueuedRef.current = sendQueued;
+  }, [sendQueued]);
+
   useEffect(() => {
     if (unavailable) {
       if (volumeTimerRef.current) clearTimeout(volumeTimerRef.current);
+      pendingVolumeRef.current = null;
       setVolumeOverride(null);
     }
   }, [unavailable]);
   useEffect(() => {
     return () => {
-      if (volumeTimerRef.current) clearTimeout(volumeTimerRef.current);
+      if (volumeTimerRef.current) {
+        clearTimeout(volumeTimerRef.current);
+        // 마운트가 끝나기 전에 확정된 볼륨 변경은 바로 보내요: 사라지며 사라지지 않게.
+        const pending = pendingVolumeRef.current;
+        pendingVolumeRef.current = null;
+        if (pending !== null) void sendQueuedRef.current("volume", pending, "볼륨을 적용하지 못했어요.");
+      }
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
     };
   }, []);
   useEffect(() => {
     if (volumeOverride !== null && Math.round(state.volume) === volumeOverride) {
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
+      pendingVolumeRef.current = null;
       setVolumeOverride(null);
     }
   }, [state.volume, volumeOverride]);
@@ -102,11 +134,6 @@ export function NowPlaying({
   const hasCurrentTrack =
     state.playing || state.paused || state.trackTitle !== null;
 
-  const { displayedPaused, displayedRepeat, slow, togglePause, cycleRepeat, runOneShot, sendQueued } = useOptimisticPlayer(
-    guildId,
-    state,
-    (message) => toast.error(message),
-  );
   const handleTogglePause = togglePause;
   const handleRepeat = cycleRepeat;
   const handlePrevious = useCallback(() => runOneShot("previous", "이전 곡을 재생하지 못했어요."), [runOneShot]);
@@ -117,10 +144,15 @@ export function NowPlaying({
     (volume: number) => {
       if (unavailable || controlBlocked) return;
       setVolumeOverride(volume);
+      pendingVolumeRef.current = volume;
       if (volumeTimerRef.current) clearTimeout(volumeTimerRef.current);
       if (volumeHoldRef.current) clearTimeout(volumeHoldRef.current);
       volumeTimerRef.current = setTimeout(async () => {
-        const ok = await sendQueued("volume", volume, "볼륨을 적용하지 못했어요.");
+        volumeTimerRef.current = null;
+        const volumeSent = pendingVolumeRef.current;
+        pendingVolumeRef.current = null;
+        if (volumeSent === null) return;
+        const ok = await sendQueued("volume", volumeSent, "볼륨을 적용하지 못했어요.");
         if (!ok) {
           setVolumeOverride(null);
         } else {
@@ -224,19 +256,17 @@ export function NowPlaying({
         />
       )}
       <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-        {state.artworkUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={state.artworkUrl}
-            alt=""
-            className="h-24 w-24 shrink-0 rounded-control object-cover transition-shadow duration-slow"
-            style={flat && artworkColor ? { boxShadow: `0 0 40px 4px rgb(${artworkColor} / 0.45)` } : undefined}
-          />
-        ) : (
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
-            <ListMusic size={24} />
-          </div>
-        )}
+        <SafeArtwork
+          src={state.artworkUrl}
+          alt=""
+          className="h-24 w-24 shrink-0 rounded-control object-cover transition-shadow duration-slow"
+          style={flat && artworkColor ? { boxShadow: `0 0 40px 4px rgb(${artworkColor} / 0.45)` } : undefined}
+          fallback={
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
+              <ListMusic size={24} />
+            </div>
+          }
+        />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 items-center justify-between gap-2 text-sm">
             <div className="flex min-w-0 items-center gap-2">
@@ -289,6 +319,7 @@ export function NowPlaying({
               className={`shrink-0 hover:text-primary-text pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isFavorite ? "text-primary-text" : "text-muted-foreground"}`}
               icon={<FavoriteHeart filled={isFavorite} burstKey={heartBurst} />}
               onClick={handleFavorite}
+              loading={favoritePending}
               disabled={!favoriteUri}
               aria-pressed={isFavorite}
               aria-label={favoriteLabel}
@@ -320,13 +351,20 @@ export function NowPlaying({
             <input
               type="range"
               aria-label="재생 위치 선택"
+              aria-valuetext={formatDuration(Math.min(seekTargetMs ?? positionMs, state.durationMs))}
               min={0}
               max={state.durationMs}
               step={1000}
               value={seekTargetMs ?? Math.min(positionMs, state.durationMs)}
               onChange={(event) => setSeekTargetMs(Number(event.target.value))}
               disabled={seekPending}
-              className="absolute -top-2 left-0 h-5 w-full cursor-pointer opacity-0 pointer-coarse:-top-3 pointer-coarse:h-8"
+              className="peer absolute -top-2 left-0 h-5 w-full cursor-pointer opacity-0 pointer-coarse:-top-3 pointer-coarse:h-8"
+            />
+          )}
+          {canSeek && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -top-2 left-0 h-5 w-full rounded-control-inner ring-2 ring-inset ring-ring opacity-0 peer-focus-visible:opacity-100"
             />
           )}
         </div>
@@ -366,6 +404,11 @@ export function NowPlaying({
         </div>
       </div>
 
+      {controlBlocked && (
+        <p role="status" className="text-xs sm:text-sm text-muted-foreground">
+          {CONTROL_BLOCKED_HINT}
+        </p>
+      )}
       <div
         className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4 py-1 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-4"
         title={controlBlocked ? CONTROL_BLOCKED_HINT : undefined}
@@ -390,7 +433,7 @@ export function NowPlaying({
             className="max-sm:order-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             icon={<PlayPauseIcon playing={!displayedPaused} size={18} />}
             onClick={handleTogglePause}
-                        disabled={commandsOff}
+            disabled={commandsOff}
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button
@@ -414,7 +457,7 @@ export function NowPlaying({
             className={cn(displayedRepeat === "off" && "text-foreground", "max-sm:order-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
             icon={<RepeatModeIcon mode={displayedRepeat} />}
             onClick={handleRepeat}
-                        disabled={commandsOff}
+            disabled={commandsOff}
             aria-label={repeatLabel}
             title={repeatLabel}
           />
@@ -458,14 +501,16 @@ export function NowPlaying({
             className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="플레이어로 이동"
           >
-            {state.artworkUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={state.artworkUrl} alt="" className="h-10 w-10 shrink-0 rounded-control object-cover" />
-            ) : (
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
-                <ListMusic size={16} />
-              </span>
-            )}
+            <SafeArtwork
+              src={state.artworkUrl}
+              alt=""
+              className="h-10 w-10 shrink-0 rounded-control bg-surface-1 text-muted-foreground"
+              fallback={
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-1 text-muted-foreground">
+                  <ListMusic size={16} />
+                </span>
+              }
+            />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">{state.trackTitle}</span>
               <span className="block truncate text-xs text-muted-foreground">{state.trackAuthor ?? "아티스트 정보 없음"}</span>
@@ -476,7 +521,7 @@ export function NowPlaying({
             size="icon"
             icon={<PlayPauseIcon playing={!displayedPaused} />}
             onClick={handleTogglePause}
-                        disabled={commandsOff}
+            disabled={commandsOff}
             aria-label={displayedPaused ? "재생" : "일시정지"}
           />
           <Button

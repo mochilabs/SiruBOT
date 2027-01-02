@@ -27,8 +27,9 @@ function resolveProto(headers: Headers, requestUrl: string, host: string): "http
 		const protocol = new URL(requestUrl).protocol;
 		if (protocol === "http:" || protocol === "https:") return protocol === "http:" ? "http" : "https";
 	} catch {
-		return LOCAL_HOST_PATTERN.test(host) ? "http" : "https";
+		// fall through to host heuristic
 	}
+	return LOCAL_HOST_PATTERN.test(host) ? "http" : "https";
 }
 
 function originOf(proto: "http" | "https", host: string): string | null {
