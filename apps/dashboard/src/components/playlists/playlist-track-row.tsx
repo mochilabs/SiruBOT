@@ -66,14 +66,14 @@ export function PlaylistTrackRow({
 }: PlaylistTrackRowProps) {
   return (
     <div
-      className={`absolute left-0 top-0 flex w-full items-center gap-2 border-b border-border-subtle px-3 py-1.5 transition-colors hover:bg-surface-2/50 md:gap-0 md:px-4 ${selecting ? "cursor-pointer select-none" : ""} ${selected ? "bg-accent text-accent-foreground" : ""} ${isDragging ? "bg-accent/50 opacity-50" : ""} ${isDragOver ? "bg-accent ring-1 ring-inset ring-primary-control" : ""}`}
+      className={`absolute left-0 top-0 flex w-full items-center gap-2 border-b border-border-subtle px-3 py-1.5 transition-colors hover:bg-surface-2/50 md:gap-0 md:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selecting ? "cursor-pointer select-none" : ""} ${selected ? "bg-accent text-accent-foreground" : ""} ${isDragging ? "bg-accent/50 opacity-50" : ""} ${isDragOver ? "bg-accent ring-1 ring-inset ring-primary-control" : ""}`}
       style={{ height: `${height}px`, transform: `translateY(${startY}px)` }}
       draggable={!selecting}
       onClick={(e) => {
         // 행 안의 링크·버튼·체크박스는 각자 동작해요
         if (selecting && !(e.target as Element).closest("a, button, input, label")) onToggleSelect(idx, e.shiftKey);
       }}
-      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      tabIndex={0}
       onDragStart={(e) => onDragStart(e, idx)}
       onDragOver={onDragOver}
       onDragEnter={(e) => e.preventDefault()}
@@ -162,6 +162,7 @@ export function PlaylistTrackRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`${track.title} 트랙 메뉴`}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 className="text-muted-foreground hover:bg-surface-2 hover:text-foreground"
               >
                 <MoreHorizontal size={16} />

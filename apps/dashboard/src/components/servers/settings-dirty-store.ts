@@ -8,6 +8,7 @@ export interface DirtySaveBarEntry {
   dirty: boolean;
   active: boolean;
   save: () => Promise<SaveResult>;
+  panelKey?: string | null;
   /** Why this panel cannot be saved yet. */
   blockedReason?: string;
 }
@@ -108,6 +109,14 @@ export function hasUnsavedSettings(): boolean {
 
 export function hasUnsavedActiveSettings(): boolean {
   return dirtyEntries("active").length > 0;
+}
+
+export function getDirtySaveBarPanelKeys(): Set<string> {
+  const keys = new Set<string>();
+  for (const entry of dirtySaveBars.values()) {
+    if (entry.dirty && entry.panelKey) keys.add(entry.panelKey);
+  }
+  return keys;
 }
 
 function waitForDirtyClear(scope: SaveScope, timeoutMs = 250): Promise<boolean> {

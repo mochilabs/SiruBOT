@@ -35,12 +35,15 @@ describe("server switch confirmation", () => {
       await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.endsWith("다음 서버"))!.click(); });
     };
     await open();
-    expect(document.body.textContent).toContain("저장하지 않고 서버를 바꿀까요?");
+    expect(document.body.textContent).toContain("저장하지 않은 변경 사항");
+    expect(document.body.textContent).toContain("서버를 바꾸기 전에 변경 사항을 저장할까요?");
     expect(mocks.push).not.toHaveBeenCalled();
     await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "계속 편집")!.click(); });
     expect(mocks.push).not.toHaveBeenCalled();
     await open();
-    await act(async () => { [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "변경 사항 버리고 이동")!.click(); });
+    const discard = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "저장하지 않고 이동")!;
+    expect(discard.className).toContain("text-destructive");
+    await act(async () => { discard.click(); });
     expect(mocks.push).toHaveBeenCalledWith("/servers/b?tab=music");
     await act(async () => { root.unmount(); });
     host.remove();

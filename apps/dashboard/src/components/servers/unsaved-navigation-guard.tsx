@@ -8,22 +8,50 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { withPending } from "@/lib/with-pending";
 
 import { saveBeforeLeaving } from "./save-before-leaving";
-import { subscribeDirtySaveBars } from "./settings-dirty-store";
+import { getRegisteredDiscardHandler, subscribeDirtySaveBars } from "./settings-dirty-store";
 import { hasUnsavedSettings } from "./settings-shared";
 
 let guardedNavigateHandler: ((href: string) => boolean) | null = null;
 let lastObservedLocation = "";
+let lastObservedHistoryState: unknown = null;
+let openGuardDialog: ((href: string) => void) | null = null;
+let popstateBound = false;
+
+interface NavigationGuardEvent {
+  navigationType: string;
+  destination: { url: string };
+  preventDefault(): void;
+}
+
+interface NavigationGuard {
+  addEventListener(type: "navigate", listener: (event: NavigationGuardEvent) => void): void;
+  removeEventListener(type: "navigate", listener: (event: NavigationGuardEvent) => void): void;
+}
 
 function currentRelativeUrl(loc: Location): string {
   return `${loc.pathname}${loc.search}${loc.hash}`;
 }
 
-export function syncGuardLocation(href?: string): void {
-  if (typeof window === "undefined") return;
-  lastObservedLocation = href ?? currentRelativeUrl(window.location);
+function relativeFromUrl(url: string): string {
+  const parsed = new URL(url);
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
-/** Routes programmatic navigations (e.g. Command Palette) through the active unsaved-changes guard. */
+function guardTraversalTarget(next: string, origin: string): string | null {
+  if (!origin || next === origin) return null;
+  const nextUrl = new URL(next, window.location.href);
+  const originUrl = new URL(origin, window.location.href);
+  if (nextUrl.pathname === originUrl.pathname && nextUrl.search === originUrl.search) return null;
+  return `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+}
+
+export function syncGuardLocation(href?: string): void {
+  if (typeof window === "undefined") return;
+  const current = currentRelativeUrl(window.location);
+  if (!href || href === current) lastObservedHistoryState = window.history.state;
+  lastObservedLocation = href ?? current;
+}
+
 export function requestGuardedNavigate(href: string, fallbackNavigate?: (href: string) => void): void {
   if (hasUnsavedSettings() && guardedNavigateHandler?.(href)) {
     return;
@@ -45,7 +73,31 @@ export function internalNavigationTarget(event: MouseEvent, current: Location): 
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export function UnsavedNavigationGuard() {
+function observePopState(event: PopStateEvent): void {
+  const next = currentRelativeUrl(window.location);
+  if (!hasUnsavedSettings()) {
+    lastObservedLocation = next;
+    return;
+  }
+  if (!openGuardDialog) return;
+  const target = guardTraversalTarget(next, lastObservedLocation);
+  if (!target) {
+    lastObservedLocation = next;
+    return;
+  }
+  event.stopImmediatePropagation();
+  window.history.pushState(lastObservedHistoryState ?? null, "", lastObservedLocation);
+  openGuardDialog(target);
+}
+
+// Next 라우터는 루트 useEffect에서 popstate 리스너를 등록하므로, 이 차단 리스너를 모듈 평가 시점에
+// 먼저 등록해야 가드가 클라이언트 내비게이션으로 나중에 붙어도 Next보다 먼저 듣는다.
+if (typeof window !== "undefined" && !popstateBound) {
+  popstateBound = true;
+  window.addEventListener("popstate", observePopState, true);
+}
+
+export function UnsavedNavigationGuard({ onDiscardDrafts }: { onDiscardDrafts?: () => void } = {}) {
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,12 +105,14 @@ export function UnsavedNavigationGuard() {
 
   useEffect(() => {
     lastObservedLocation = currentRelativeUrl(window.location);
+    lastObservedHistoryState = window.history.state;
     wasDirtyRef.current = hasUnsavedSettings();
 
     const unsubscribeDirty = subscribeDirtySaveBars(() => {
       const dirty = hasUnsavedSettings();
       if (dirty && !wasDirtyRef.current) {
         lastObservedLocation = currentRelativeUrl(window.location);
+        lastObservedHistoryState = window.history.state;
       }
       wasDirtyRef.current = dirty;
     });
@@ -71,6 +125,7 @@ export function UnsavedNavigationGuard() {
       return true;
     };
     guardedNavigateHandler = handleGuardedNavigate;
+    openGuardDialog = setPendingHref;
 
     const handleClick = (event: MouseEvent) => {
       if (!hasUnsavedSettings()) return;
@@ -81,48 +136,51 @@ export function UnsavedNavigationGuard() {
       setPendingHref(href);
     };
 
-    const handlePopState = (event: PopStateEvent) => {
-      const next = currentRelativeUrl(window.location);
-      if (!hasUnsavedSettings()) {
-        lastObservedLocation = next;
-        return;
-      }
-      const origin = lastObservedLocation;
-      if (!origin || next === origin) return;
-      const nextUrl = new URL(next, window.location.href);
-      const originUrl = new URL(origin, window.location.href);
-      if (nextUrl.pathname === originUrl.pathname && nextUrl.search === originUrl.search) {
-        lastObservedLocation = next;
-        return;
-      }
-      event.stopImmediatePropagation();
-      window.history.pushState(null, "", origin);
-      setPendingHref(next);
+    const navigationGuard = (window as unknown as { navigation?: NavigationGuard }).navigation;
+    const handleNavigate = (event: NavigationGuardEvent) => {
+      if (event.navigationType !== "traverse" || !openGuardDialog || !hasUnsavedSettings()) return;
+      const target = guardTraversalTarget(relativeFromUrl(event.destination.url), lastObservedLocation);
+      if (!target) return;
+      event.preventDefault();
+      openGuardDialog(target);
     };
+    navigationGuard?.addEventListener("navigate", handleNavigate);
 
     document.addEventListener("click", handleClick, true);
-    window.addEventListener("popstate", handlePopState, true);
     return () => {
       unsubscribeDirty();
+      openGuardDialog = null;
       if (guardedNavigateHandler === handleGuardedNavigate) guardedNavigateHandler = null;
+      navigationGuard?.removeEventListener("navigate", handleNavigate);
       document.removeEventListener("click", handleClick, true);
-      window.removeEventListener("popstate", handlePopState, true);
     };
   }, []);
 
+  const navigateAway = (href: string) => {
+    lastObservedLocation = href;
+    router.push(href);
+  };
   const leave = () => {
     const href = pendingHref;
     setPendingHref(null);
-    if (href) {
-      lastObservedLocation = href;
-      router.push(href);
+    if (!href) return;
+    const target = new URL(href, window.location.href);
+    if (target.pathname === window.location.pathname) {
+      getRegisteredDiscardHandler()?.();
+      onDiscardDrafts?.();
     }
+    navigateAway(href);
   };
   const saveAndLeave = async () => {
     if (saving) return;
     await withPending(setSaving, async () => {
-      if (await saveBeforeLeaving("all")) leave();
-      else setPendingHref(null);
+      if (await saveBeforeLeaving("all")) {
+        const href = pendingHref;
+        setPendingHref(null);
+        if (href) navigateAway(href);
+      } else {
+        setPendingHref(null);
+      }
     });
   };
 

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { registerDirtySaveBar, type SaveOutcome } from "./settings-dirty-store";
 import { getInstantSavesInFlight, hasUnsavedActiveSettings, hasUnsavedSettings, registerSettingsDiscardHandler, SaveBar, saveDirtySettings, trackInstantSave } from "./settings-shared";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/servers/fixture" }));
@@ -213,5 +214,33 @@ describe("trackInstantSave", () => {
     await act(async () => { root.unmount(); });
     host.remove();
     slot.remove();
+  });
+});
+
+describe("saveDirtySettings dirty-clear subscription", () => {
+  it("finishes without the fallback timeout when the save clears its dirty entry", async () => {
+    let release!: () => void;
+    const save = () => new Promise<void>((done) => { release = done; });
+    const register = (dirty: boolean) => registerDirtySaveBar("dirty-clear-watch", { dirty, active: true, save });
+    let unregister = register(true);
+    expect(hasUnsavedActiveSettings()).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      let outcome: SaveOutcome | undefined;
+      void saveDirtySettings("active").then((value) => { outcome = value; });
+      release();
+      await Promise.resolve();
+      await Promise.resolve();
+      unregister();
+      unregister = register(false);
+      for (let step = 0; step < 20 && !outcome; step += 1) await Promise.resolve();
+      expect(outcome?.saved).toBe(true);
+      expect(hasUnsavedActiveSettings()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    unregister();
+    expect(hasUnsavedActiveSettings()).toBe(false);
   });
 });

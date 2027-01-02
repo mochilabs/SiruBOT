@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useInvitePopup } from "@/hooks/use-invite-popup";
+import { minWidth } from "@/lib/breakpoints";
 import { discordGuildIconUrl } from "@/lib/discord-cdn";
 import { decomposeHangul } from "@/lib/hangul";
 import { useAuthedSWR } from "@/lib/swr";
@@ -65,7 +66,7 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
   useEffect(() => {
     if (popoverOnly) return;
     const handleResize = () => {
-      if (window.matchMedia("(min-width: 640px)").matches) {
+      if (window.matchMedia(minWidth("sm")).matches) {
         setMobileOpen(false);
       } else {
         setDesktopOpen(false);
@@ -174,11 +175,11 @@ export function ServerSwitcher({ guildId, guildName, icon, variant = "header" }:
         </SheetContent>
       </Sheet>}
       <Dialog open={pendingGuild !== null} onOpenChange={(open) => { if (!open && !savingBeforeSwitch) setPendingGuild(null); }}>
-        <DialogContent initialFocus={cancelRef} finalFocus={() => window.matchMedia("(min-width: 640px)").matches ? desktopTriggerRef.current : mobileTriggerRef.current} showCloseButton={false}>
-          <DialogHeader><DialogTitle>저장하지 않고 서버를 바꿀까요?</DialogTitle><DialogDescription>{pendingGuild?.name} 서버로 이동하면 저장하지 않은 변경 사항이 사라져요.</DialogDescription></DialogHeader>
+        <DialogContent initialFocus={cancelRef} finalFocus={() => (window.matchMedia(minWidth("sm")).matches ? desktopTriggerRef.current : mobileTriggerRef.current)} showCloseButton={false}>
+          <DialogHeader><DialogTitle>저장하지 않은 변경 사항</DialogTitle><DialogDescription>서버를 바꾸기 전에 변경 사항을 저장할까요?</DialogDescription></DialogHeader>
           <DialogFooter>
             <Button ref={cancelRef} variant="ghost" className="min-h-11" disabled={savingBeforeSwitch} onClick={() => setPendingGuild(null)}>계속 편집</Button>
-            <Button variant="secondary" className="min-h-11" disabled={savingBeforeSwitch} onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>변경 사항 버리고 이동</Button>
+            <Button variant="danger" className="min-h-11" disabled={savingBeforeSwitch} onClick={() => { if (pendingGuild) navigate(pendingGuild); setPendingGuild(null); }}>저장하지 않고 이동</Button>
             <Button variant="cta" className="min-h-11" loading={savingBeforeSwitch} onClick={() => void saveAndSwitch()}>저장하고 이동</Button>
           </DialogFooter>
         </DialogContent>

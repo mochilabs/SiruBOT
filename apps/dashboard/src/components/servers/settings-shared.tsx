@@ -15,8 +15,9 @@ export {
   SelectServerTab,
   WarningBox,
 } from "./panel-chrome";
-export { SaveBar, type SaveBarProps, SettingsPanelActive, SettingsPanelName } from "./save-bar";
+export { SaveBar, type SaveBarProps, SettingsPanelActive, SettingsPanelKey, SettingsPanelName } from "./save-bar";
 export {
+  getDirtySaveBarPanelKeys,
   getInstantSavesInFlight,
   hasUnsavedActiveSettings,
   hasUnsavedSettings,
