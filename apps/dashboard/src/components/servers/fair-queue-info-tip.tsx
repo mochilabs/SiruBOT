@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Popover } from "@base-ui/react/popover";
-import { m, useReducedMotion } from "framer-motion";
-import { Info } from "lucide-react";
+import { m } from "framer-motion";
 
 import { M3_SPRING } from "@/components/motion/tokens";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { InfoTip, useLoopStep } from "./info-tip";
 
 type Song = `${"A" | "B" | "C"}${number}`;
 
@@ -26,9 +24,6 @@ const LANES = [
 	{ label: "켰을 때", x: 148, order: (step: number): readonly Song[] => FAIR_STEPS[step] ?? [] },
 ] as const;
 const LAST_STEP = ADDED.length - 1;
-const STEP_MS = 750;
-/** How long the finished order stays before it starts over. */
-const HOLD_MS = 2600;
 
 const LANE_W = 144;
 const ROW_H = 26;
@@ -58,28 +53,10 @@ function SongRow({ song, x, index }: { song: Song; x: number; index: number }) {
 	);
 }
 
-/** Songs drop into both queues at once, over and over while the popover is open. */
+/** Songs drop into both queues at once. */
 function FairQueueAnimation() {
-	const reduce = useReducedMotion();
-	const [step, setStep] = useState(0);
-	const [run, setRun] = useState(0);
-	const shown = reduce ? LAST_STEP : step;
-	const done = shown === LAST_STEP;
-
-	useEffect(() => {
-		if (reduce) return;
-		const timer = setTimeout(
-			() => {
-				if (step < LAST_STEP) setStep(step + 1);
-				else {
-					setStep(0);
-					setRun((current) => current + 1);
-				}
-			},
-			step < LAST_STEP ? STEP_MS : HOLD_MS,
-		);
-		return () => clearTimeout(timer);
-	}, [reduce, step]);
+	const { step, run } = useLoopStep({ steps: ADDED.length, stepMs: 750, holdMs: 2600 });
+	const done = step === LAST_STEP;
 
 	return (
 		<>
@@ -87,7 +64,7 @@ function FairQueueAnimation() {
 				{LANES.map(({ label, x, order }) => (
 					<g key={label}>
 						<rect x={x} width={LANE_W} height={STAGE_H} rx={14} className="fill-surface-2" />
-						{order(shown).map((song, index) => (
+						{order(step).map((song, index) => (
 							<SongRow key={`${run}-${song}`} song={song} x={x} index={index} />
 						))}
 					</g>
@@ -109,29 +86,8 @@ function FairQueueAnimation() {
 
 export function FairQueueInfoTip() {
 	return (
-		<Popover.Root>
-			<Popover.Trigger
-				render={
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						className="text-muted-foreground hover:text-foreground pointer-coarse:size-11"
-						icon={<Info size={14} aria-hidden />}
-						aria-label="페어큐 설명 보기"
-					/>
-				}
-			/>
-			<Popover.Portal>
-				<Popover.Positioner sideOffset={8} align="start" collisionPadding={8} className="isolate z-(--z-popover-high) outline-none">
-					<Popover.Popup className="pop-in w-80 max-w-[calc(100vw-1rem)] origin-(--transform-origin) rounded-menu border-0 bg-popover p-3.5 text-popover-foreground shadow-2xl outline-none">
-						<Popover.Title className="text-sm font-bold text-foreground">페어큐 (FairQueue™)</Popover.Title>
-						<Popover.Description className="mt-1 mb-2.5 text-xs font-medium leading-relaxed text-muted-foreground">
-							한 사람이 여러 곡을 넣어도 다른 사람 곡이 사이사이에 나와요. 맨 위가 지금 나오는 곡이에요.
-						</Popover.Description>
-						<FairQueueAnimation />
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+		<InfoTip title="페어큐 (FairQueue™)" description="한 사람이 여러 곡을 넣어도 다른 사람 곡이 사이사이에 나와요. 맨 위가 지금 나오는 곡이에요.">
+			<FairQueueAnimation />
+		</InfoTip>
 	);
 }

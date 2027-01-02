@@ -17,6 +17,7 @@ import { notifyApiError } from "@/lib/notify";
 import { withPending } from "@/lib/with-pending";
 import type { GuildSettings } from "@/types/settings";
 
+import { TempVoiceInfoTip } from "./feature-info-tips";
 import { FeatureSection } from "./feature-layout";
 import { useInstantToggle } from "./instant-switch";
 import { SettingsPanel, useSettingsPanel } from "./settings-panel";
@@ -149,7 +150,7 @@ function JtcSettingsPanel({ guildId }: { guildId: string }) {
           <div className="flex flex-col gap-6">
             {channelsError && <ChannelListError error={channelsError} onRetry={reloadChannels} />}
 
-            <FeatureSection title="만드는 곳">
+            <FeatureSection title="만드는 곳" titleSuffix={<TempVoiceInfoTip />}>
               <Field
                 htmlFor={CATEGORY_FIELD_ID}
                 label="생성 위치 (카테고리)"

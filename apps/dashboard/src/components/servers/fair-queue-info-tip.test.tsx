@@ -13,7 +13,7 @@ let host: HTMLDivElement;
 const people = () => [...document.body.querySelectorAll("svg[role=img] text")].map((node) => node.textContent).join("");
 const open = async () => {
 	await act(async () => root.render(<FairQueueInfoTip />));
-	await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="페어큐 설명 보기"]')!.click());
+	await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="페어큐 (FairQueue™) 설명 보기"]')!.click());
 };
 
 beforeEach(() => {
