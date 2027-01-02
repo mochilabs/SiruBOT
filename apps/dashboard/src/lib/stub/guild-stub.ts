@@ -143,7 +143,7 @@ const STUB_LIVE_PLAYER = {
 	requesterName: "데모 관리자",
 	requesterAvatarUrl: "https://cdn.discordapp.com/embed/avatars/1.png",
 	sourceName: "youtube",
-	filters: { toggles: ["nightcore"], eq: [8, 6.5, 3, 0, -2.5, -1.5, 2, 5, 7, 4.5], eqPreset: null },
+	filters: { toggles: ["nightcore"], eq: [8, 6.5, 3, 0, -2.5, -1.5, 2, 5, 7, 4.5], eqPreset: null, spatial: { enabled: true, sound: "natural" as const, level: "normal" as const } },
 	updatedAt: Date.now(),
 	ageMs: 0,
 	stale: false

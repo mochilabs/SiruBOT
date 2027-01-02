@@ -38,6 +38,7 @@ import type { PlaylistPlaybackContext } from '../application/playlistPlayback.ts
 import type { MusicRequester } from '../application/play.ts';
 import { getUserQueuedTracks } from '../lavalink/autoPlayRelated.ts';
 import { AppError, stripCustomEmoji } from '../../../lib/appError.ts';
+import { MixerRequestError } from '../lavalink/mixerProtocol.ts';
 import { getConfig } from '../../../lib/config.ts';
 import { ownedChannelId } from '../../../lib/guildChannelChecks.ts';
 import type { RedisLogger } from '../../../lib/redisPublisher.ts';
@@ -436,6 +437,19 @@ async function applyMusicControl(request: PlayerWebControlRequest, member: Guild
 		case 'filter-preset-user':
 			if (!request.presetId) throw new Error(`control filter-preset-user: presetId 누락 (guild ${request.guildId})`);
 			await container.filters.applyUserEqPreset(actor, request.presetId);
+			return;
+		case 'filter-spatial':
+			await container.filters.setSpatial(actor, request.spatial).catch((error: unknown) => {
+				if (!(error instanceof MixerRequestError)) throw error;
+				container.logger.warn(`[mixer] 공간 음향 요청 실패 (guild ${request.guildId}): ${error.message}`);
+				throw new AppError(
+					'unavailable',
+					error.status === 501
+						? '지금은 공간 음향을 쓸 수 없어요. 연결된 음악 서버가 아직 지원하지 않아요.'
+						: '공간 음향을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
+					{ cause: error }
+				);
+			});
 			return;
 		case 'filter-reset':
 			await container.filters.reset(actor);
