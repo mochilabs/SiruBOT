@@ -66,6 +66,3 @@ Localdocs/
 
 # unslop 스킬 산출물 (스토리 페이지, 영상)
 unslop-story/
-
-# crawler가 찾아 둔 유튜브 곡
-apps/crawler/data/

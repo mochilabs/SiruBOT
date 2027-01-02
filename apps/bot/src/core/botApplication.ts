@@ -333,7 +333,6 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			logger: appLogger
 		});
 		container.stoppables.push(container.playlistPlayback);
-		container.chartTracks = new ChartTrackResolver();
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });
 		container.ttsPronunciation = new TtsPronunciationService({ db: container.db, logger: appLogger });
@@ -353,6 +352,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			store: cacheStore
 		});
 		container.stoppables.push(container.voiceLab);
+		container.chartTracks = new ChartTrackResolver({ store: cacheStore, logger: appLogger });
 		container.debugReports = createDebugReports({
 			store: cacheStore
 		});
