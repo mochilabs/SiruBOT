@@ -28,6 +28,13 @@ export function contentTypeForKey(key: string): string {
 	return MIME_BY_EXT[ext] ?? 'application/octet-stream';
 }
 
+// Codes that mean "no such object" for a path a client can choose freely.
+const MISSING_CODES = new Set(['ENOENT', 'EISDIR', 'ENOTDIR', 'ENAMETOOLONG']);
+
+function isMissing(error: unknown): boolean {
+	return MISSING_CODES.has((error as NodeJS.ErrnoException).code ?? '');
+}
+
 export const INVALID_OBJECT_PATH_MESSAGE = '경로가 올바르지 않아요.';
 
 export class ObjectPathError extends Error {}
@@ -77,9 +84,10 @@ export class ObjectStore {
 		const full = resolveObjectPath(this.root, bucket, key);
 		try {
 			const st = await stat(full);
+			if (!st.isFile()) return null;
 			return this.meta(bucket, key, st.size, contentTypeForKey(key), st.mtime);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+			if (isMissing(error)) return null;
 			throw error;
 		}
 	}
@@ -92,7 +100,7 @@ export class ObjectStore {
 			return { bytes, contentType: meta.contentType, etag: meta.etag };
 		} catch (error) {
 			// A missing object is a 404; permission or IO errors must not masquerade as one.
-			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+			if (isMissing(error)) return null;
 			throw error;
 		}
 	}

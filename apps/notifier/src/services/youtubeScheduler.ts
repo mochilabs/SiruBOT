@@ -5,6 +5,7 @@ import {
 	isGlobalPollFailure,
 	isValidChannelFailureState,
 	nextBackoffMs,
+	nextNotFoundState,
 	runWithConcurrency,
 	SubscriptionPoller,
 	type ChannelFailureState,
@@ -34,8 +35,6 @@ const AUDIT_JITTER_SECONDS = 30 * 60;
 const FAILURE_TTL_SECONDS = 24 * 60 * 60;
 const FAILURE_BACKOFF_BASE_MS = 5 * 60 * 1000;
 const FAILURE_BACKOFF_MAX_MS = 2 * 60 * 60 * 1000;
-const NOT_FOUND_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-const NOT_FOUND_COOLDOWN_SECONDS = 6 * 60 * 60;
 
 interface LeaseState {
 	leaseUntil: number;
@@ -161,12 +160,14 @@ export class YouTubeScheduler extends SubscriptionPoller {
 			xml = await fetchYouTubeUploadsFeed(channelId, this.fetchFn);
 		} catch (error) {
 			if (error instanceof YouTubeFeedError && error.status === 404) {
-				logger.warn(`유튜브 채널 ${channelId} 피드를 찾을 수 없어요 (404). 쿨다운을 적용해요.`);
-				await this.options.redis.set(
-					failKey,
-					JSON.stringify({ count: (failure?.count ?? 0) + 1, nextRetryAt: now + NOT_FOUND_COOLDOWN_MS }),
-					NOT_FOUND_COOLDOWN_SECONDS
+				const { state: notFound, confirmed } = nextNotFoundState(failure, now, {
+					baseMs: FAILURE_BACKOFF_BASE_MS,
+					maxMs: FAILURE_BACKOFF_MAX_MS
+				});
+				logger.warn(
+					`유튜브 채널 ${channelId} 피드를 찾을 수 없어요 (404, ${notFound.notFoundCount}회).${confirmed ? ' 쿨다운을 적용해요.' : ''}`
 				);
+				await this.options.redis.set(failKey, JSON.stringify(notFound), FAILURE_TTL_SECONDS);
 				return 'skipped';
 			}
 			const count = (failure?.count ?? 0) + 1;

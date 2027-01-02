@@ -160,6 +160,18 @@ describe('ChzzkPoller transitions', () => {
 		poller.stop();
 	});
 
+	it('keeps the live state and retries soon after a single 404', async () => {
+		const now = 1_700_000_000_000;
+		const seed = JSON.stringify({ isLive: true, liveId: 'live-9', lastPolledAt: now - 10 * 60 * 1000 });
+		const { poller, redis } = makePoller({ fetchFn: vi.fn(async () => new Response('{}', { status: 404 })), seed });
+		const failKey = `sirubot:social:chzzk:fail:${CHANNEL_ID}`;
+		poller.start();
+		await vi.waitFor(() => expect(redis.store.has(failKey)).toBe(true));
+		poller.stop();
+		expect(JSON.parse(redis.store.get(failKey) ?? '{}')).toMatchObject({ notFoundCount: 1, nextRetryAt: now + 60_000 });
+		expect(redis.store.get(STATE_KEY)).toBe(seed);
+	});
+
 	it('dispatches a bang-on event on a fast re-broadcast when liveId changes while online', async () => {
 		const seed = JSON.stringify({ isLive: true, liveId: 'live-8', lastPolledAt: 1_700_000_000_000 - 3 * 60 * 1000 });
 		const { poller, dispatch, redis } = makePoller({ fetchFn: vi.fn(async () => liveResponse(true, 'live-9')), seed });
@@ -204,6 +216,9 @@ describe('ChzzkPoller transitions', () => {
 			now: () => now,
 			subscriptions: [{ sourcePlatformId: 'dead-1' }, { sourcePlatformId: 'dead-2' }]
 		});
+		for (const id of ['dead-1', 'dead-2']) {
+			redis.store.set(`sirubot:social:chzzk:fail:${id}`, JSON.stringify({ count: 2, notFoundCount: 2, nextRetryAt: now }));
+		}
 
 		poller.start();
 		await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));

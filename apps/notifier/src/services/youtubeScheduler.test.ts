@@ -125,6 +125,20 @@ describe('YouTubeScheduler.pollOnce', () => {
 		expect(fetchFn).toHaveBeenCalledTimes(1);
 	});
 
+	it('applies the long cooldown only after three consecutive 404s', async () => {
+		const fetchFn = vi.fn(async () => new Response('', { status: 404 }));
+		const { scheduler, db, redis } = makeScheduler({ findMany: vi.fn(async () => [{ sourcePlatformId: CHANNEL_ID }]), fetchFn });
+		const delays: number[] = [];
+		let now = NOW;
+		for (let i = 0; i < 3; i++) {
+			await scheduler.pollOnce(db, now);
+			const { nextRetryAt } = JSON.parse(redis.store.get(`sirubot:social:youtube:audit-fail:${CHANNEL_ID}`) ?? '{}');
+			delays.push((nextRetryAt - now) / 60_000);
+			now = nextRetryAt;
+		}
+		expect(delays).toEqual([5, 10, 360]);
+	});
+
 	it('backs off a single failing channel without failing the tick globally', async () => {
 		const fetchFn = vi.fn(async (url: string) =>
 			url.includes('broken') ? new Response('', { status: 500 }) : new Response(feedXml(), { status: 200 })

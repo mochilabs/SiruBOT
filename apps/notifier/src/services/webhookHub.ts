@@ -19,7 +19,7 @@ export class SocialWebhookHub {
 	private readonly pending: PendingRequestPool<SocialWebhookCreateResponse>;
 	private readonly pendingGuilds = new Map<string, string>();
 	private readonly subscriber: ManagedRedisSubscriber | null;
-	private subscriberStarted = false;
+	private starting: Promise<void> | null = null;
 
 	constructor(
 		private readonly redis: NotifierRedis,
@@ -52,10 +52,8 @@ export class SocialWebhookHub {
 
 	private async ensureSubscription(): Promise<boolean> {
 		if (!this.subscriber) return false;
-		if (!this.subscriberStarted) {
-			this.subscriberStarted = true;
-			await this.subscriber.start();
-		}
+		this.starting ??= this.subscriber.start();
+		await this.starting;
 		return this.subscriber.isSubscribed;
 	}
 

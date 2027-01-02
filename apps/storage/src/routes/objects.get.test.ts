@@ -56,6 +56,15 @@ describe('GET /:bucket/*', () => {
 		expect(mismatch.rawPayload.length).toBe(PNG.length);
 	});
 
+	it('폴더, 파일 아래 경로, 너무 긴 이름도 404예요', async () => {
+		await store.put('guild-assets', 'g1/a.png', PNG, 'image/png');
+		for (const key of ['g1', 'g1/a.png/b.png', `g1/${'a'.repeat(300)}.png`]) {
+			const res = await fastify.inject({ method: 'GET', url: `/guild-assets/${key}` });
+			expect(res.statusCode, key).toBe(404);
+		}
+		expect(await store.head('guild-assets', 'g1')).toBeNull();
+	});
+
 	it('없으면 404 JSON을 줘요', async () => {
 		const res = await fastify.inject({ method: 'GET', url: '/guild-assets/g1/none.png' });
 		expect(res.statusCode).toBe(404);

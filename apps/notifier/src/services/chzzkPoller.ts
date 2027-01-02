@@ -7,6 +7,7 @@ import {
 	isGlobalPollFailure,
 	isValidChannelFailureState,
 	nextBackoffMs,
+	nextNotFoundState,
 	runWithConcurrency,
 	SubscriptionPoller,
 	type ChannelFailureState,
@@ -29,8 +30,6 @@ const FAIL_KEY_PREFIX = 'sirubot:social:chzzk:fail:';
 const FAILURE_TTL_SECONDS = 24 * 60 * 60;
 const FAILURE_BACKOFF_BASE_MS = 60_000;
 const FAILURE_BACKOFF_MAX_MS = 30 * 60 * 1000;
-const NOT_FOUND_COOLDOWN_MS = 6 * 60 * 60 * 1000;
-const NOT_FOUND_COOLDOWN_SECONDS = 6 * 60 * 60;
 const INTERVAL_ONLINE_MS = 2 * 60 * 1000;
 const INTERVAL_OFFLINE_MS = 5 * 60 * 1000;
 const SUBSCRIPTION_CACHE_MS = 60_000;
@@ -125,13 +124,17 @@ export class ChzzkPoller extends SubscriptionPoller {
 			status = await fetchChzzkLiveStatus(channelId, this.fetchFn);
 		} catch (error) {
 			if (error instanceof ChzzkApiError && error.status === 404) {
-				logger.warn(`치지직 채널 ${channelId}을(를) 찾을 수 없어요. 삭제된 채널이에요. 구독을 정리해 주세요.`);
-				await this.saveState(channelId, { isLive: false, liveId: null, lastPolledAt: now });
-				await this.options.redis.set(
-					failKey,
-					JSON.stringify({ count: (failure?.count ?? 0) + 1, nextRetryAt: now + NOT_FOUND_COOLDOWN_MS }),
-					NOT_FOUND_COOLDOWN_SECONDS
-				);
+				const { state: notFound, confirmed } = nextNotFoundState(failure, now, {
+					baseMs: FAILURE_BACKOFF_BASE_MS,
+					maxMs: FAILURE_BACKOFF_MAX_MS
+				});
+				if (confirmed) {
+					logger.warn(`치지직 채널 ${channelId}을(를) 계속 찾을 수 없어요. 삭제된 채널 같아요. 구독을 정리해 주세요.`);
+					await this.saveState(channelId, { isLive: false, liveId: null, lastPolledAt: now });
+				} else {
+					logger.warn(`치지직 채널 ${channelId}을(를) 찾을 수 없어요 (404, ${notFound.notFoundCount}회).`);
+				}
+				await this.options.redis.set(failKey, JSON.stringify(notFound), FAILURE_TTL_SECONDS);
 				return 'skipped';
 			}
 			const count = (failure?.count ?? 0) + 1;

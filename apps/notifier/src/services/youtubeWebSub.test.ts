@@ -81,6 +81,14 @@ describe('verifyWebSubSignature', () => {
 		expect(verifyWebSubSignature(rawBody, header, SECRET)).toBe(true);
 	});
 
+	it('accepts the sha1 signature Google sends', () => {
+		const rawBody = '<feed>알림 본문</feed>';
+		const digest = createHmac('sha1', SECRET).update(rawBody, 'utf8').digest('hex');
+		expect(verifyWebSubSignature(rawBody, `sha1=${digest}`, SECRET)).toBe(true);
+		expect(verifyWebSubSignature('변조된 본문', `sha1=${digest}`, SECRET)).toBe(false);
+		expect(verifyWebSubSignature(rawBody, `sha256=${digest}`, SECRET)).toBe(false);
+	});
+
 	it('rejects a tampered body', () => {
 		const header = `sha256=${createHmac('sha256', SECRET).update('원본 본문', 'utf8').digest('hex')}`;
 		expect(verifyWebSubSignature('변조된 본문', header, SECRET)).toBe(false);

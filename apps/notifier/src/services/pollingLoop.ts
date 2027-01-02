@@ -36,6 +36,7 @@ export function isGlobalPollFailure(attempted: number, failed: number): boolean 
 export interface ChannelFailureState {
 	count: number;
 	nextRetryAt: number;
+	notFoundCount?: number;
 }
 
 export function isValidChannelFailureState(state: ChannelFailureState): boolean {
@@ -46,6 +47,21 @@ export function isValidChannelFailureState(state: ChannelFailureState): boolean 
 
 export function nextBackoffMs(failureCount: number, baseMs: number, maxMs: number): number {
 	return Math.min(baseMs * 2 ** Math.max(0, failureCount - 1), maxMs);
+}
+
+const NOT_FOUND_CONFIRM_COUNT = 3;
+const NOT_FOUND_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+
+// A single 404 can be an upstream glitch, so the long cooldown waits for consecutive ones.
+export function nextNotFoundState(
+	previous: ChannelFailureState | null,
+	now: number,
+	backoff: { baseMs: number; maxMs: number }
+): { state: ChannelFailureState; confirmed: boolean } {
+	const notFoundCount = (previous?.notFoundCount ?? 0) + 1;
+	const confirmed = notFoundCount >= NOT_FOUND_CONFIRM_COUNT;
+	const delayMs = confirmed ? NOT_FOUND_COOLDOWN_MS : nextBackoffMs(notFoundCount, backoff.baseMs, backoff.maxMs);
+	return { state: { count: (previous?.count ?? 0) + 1, notFoundCount, nextRetryAt: now + delayMs }, confirmed };
 }
 
 export type NotifierLogger = ReturnType<typeof getLogger>;

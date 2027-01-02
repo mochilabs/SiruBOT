@@ -56,9 +56,11 @@ export async function subscribeYouTubeChannel(options: {
 }
 
 export function verifyWebSubSignature(rawBody: string, header: string | undefined, secret: string): boolean {
-	if (!header?.startsWith('sha256=')) return false;
-	const expected = createHmac('sha256', secret).update(rawBody, 'utf8').digest();
-	const actual = Buffer.from(header.slice('sha256='.length), 'hex');
+	// Google's hub follows PubSubHubbub 0.4, which signs with HMAC-SHA1.
+	const match = header?.match(/^(sha1|sha256)=([0-9a-f]+)$/i);
+	if (!match) return false;
+	const expected = createHmac(match[1].toLowerCase(), secret).update(rawBody, 'utf8').digest();
+	const actual = Buffer.from(match[2], 'hex');
 	if (actual.length !== expected.length) return false;
 	return timingSafeEqual(actual, expected);
 }
