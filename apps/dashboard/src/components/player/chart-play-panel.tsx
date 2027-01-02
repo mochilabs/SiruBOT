@@ -69,17 +69,21 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 					))}
 				</SelectContent>
 			</Select>
-			<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="h-10 w-full pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
-			<Button
-				variant="primary"
-				className="h-10 w-full pointer-coarse:h-12"
-				icon={<Play size={14} aria-hidden />}
-				loading={pending}
-				disabled={!canPlay || pending || entries.length === 0}
-				onClick={() => void play()}
-			>
-				{count}위까지 재생
-			</Button>
+			{/* One track holds both, so the picked rank and the play button are the same size. */}
+			<div className="grid grid-cols-5 items-center rounded-control bg-surface-2 pr-0.5">
+				<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="col-span-4 h-10 min-w-0 pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
+				<Button
+					variant="primary"
+					className="h-9 min-w-0 gap-1 px-1 text-xs pointer-coarse:h-11"
+					icon={<Play size={12} aria-hidden />}
+					loading={pending}
+					disabled={!canPlay || pending || entries.length === 0}
+					onClick={() => void play()}
+					aria-label={`${count}위까지 재생`}
+				>
+					재생
+				</Button>
+			</div>
 
 			{error ? (
 				<EmptyState

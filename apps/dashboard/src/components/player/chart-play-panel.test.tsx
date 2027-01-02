@@ -40,7 +40,7 @@ describe("ChartPlayPanel", () => {
     expect(host.querySelectorAll("li")).toHaveLength(10);
     await act(async () => button("30위").click());
     expect(host.querySelectorAll("li")).toHaveLength(30);
-    await act(async () => button("30위까지 재생").click());
+    await act(async () => button("재생").click());
     expect(fetchMock.mock.calls[0][0]).toBe("/api/servers/g/player/play-chart");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ chartId: "melon", count: 30 });
     expect(toast.success).toHaveBeenCalledWith("대기열에 추가했어요.", "멜론 TOP100, 29곡");
@@ -49,6 +49,6 @@ describe("ChartPlayPanel", () => {
   it("곡을 넣을 수 없으면 순위만 보여 줘요", async () => {
     await render(false);
     expect(host.textContent).toContain("곡 1");
-    expect(button("10위까지 재생").disabled).toBe(true);
+    expect(button("재생").disabled).toBe(true);
   });
 });
