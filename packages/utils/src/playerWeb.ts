@@ -7,6 +7,7 @@ import {
 	userEqPresetSchema,
 	spatialAudioChangeSchema
 } from './audioFilters.js';
+import { MUSIC_CHART_SIZE, musicChartIdSchema } from './charts.js';
 import { MUSIC_VOLUME_MAX, MUSIC_VOLUME_MIN } from './playerLimits.js';
 import { isPublicHttpUrl } from './publicHost.js';
 import { redisIdSchema } from './redisChannels.js';
@@ -15,6 +16,7 @@ export const playerWebKindSchema = z.enum([
 	'search',
 	'play',
 	'play-playlist',
+	'play-chart',
 	'control',
 	'voice-context',
 	'filter-preset-list',
@@ -104,6 +106,13 @@ export const playerWebPlayPlaylistRequestSchema = playerWebRequestBase.extend({
 	trackIds: z.array(z.string().min(1).max(64)).min(1).max(PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS).optional()
 });
 export type PlayerWebPlayPlaylistRequest = z.infer<typeof playerWebPlayPlaylistRequestSchema>;
+
+export const playerWebPlayChartRequestSchema = playerWebRequestBase.extend({
+	kind: z.literal('play-chart'),
+	chartId: musicChartIdSchema,
+	count: z.number().int().min(1).max(MUSIC_CHART_SIZE)
+});
+export type PlayerWebPlayChartRequest = z.infer<typeof playerWebPlayChartRequestSchema>;
 
 const QUEUE_INDEX_MAX = 999;
 export const PLAYER_WEB_SEEK_MAX_MS = 86_400_000;

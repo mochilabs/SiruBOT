@@ -6,6 +6,7 @@ import {
 	playerWebFilterPresetDeleteRequestSchema,
 	playerWebFilterPresetListRequestSchema,
 	playerWebFilterPresetSaveRequestSchema,
+	playerWebPlayChartRequestSchema,
 	playerWebPlayPlaylistRequestSchema,
 	playerWebPlayRequestSchema,
 	playerWebRpc,
@@ -19,17 +20,21 @@ import type {
 	PlayerWebFilterPresetDeleteRequest,
 	PlayerWebFilterPresetListRequest,
 	PlayerWebFilterPresetSaveRequest,
+	PlayerWebPlayChartRequest,
 	PlayerWebPlayPlaylistRequest,
 	PlayerWebPlayRequest,
 	PlayerWebSearchRequest,
 	PlayerWebTrack,
 	PlayerWebVoiceContextRequest
 } from '@sirubot/utils';
+import { MUSIC_CHARTS } from '@sirubot/utils/charts';
 import { MessageFlags, type Channel, type ContainerBuilder, type Guild, type GuildMember } from 'discord.js';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import { trackPlayFeedback } from '../discord/utils/playFeedback.ts';
+import { playChart } from '../discord/utils/playChart.ts';
 import { actorFromMember, type Actor } from '../application/actor.ts';
 import { canAddTracks, canControlMusic, MUSIC_ACCESS_MESSAGES } from '../application/access.ts';
+import type { PlaylistPlaybackContext } from '../application/playlistPlayback.ts';
 import type { MusicRequester } from '../application/play.ts';
 import { getUserQueuedTracks } from '../lavalink/autoPlayRelated.ts';
 import { AppError, stripCustomEmoji } from '../../../lib/appError.ts';
@@ -226,10 +231,14 @@ export function createPlayerWebResponder(): RedisBinding {
 		);
 	};
 
-	const handlePlayPlaylist = async (guild: Guild, request: PlayerWebPlayPlaylistRequest): Promise<Payload> => {
-		const { guildId } = request;
+	/** 여러 곡을 넣는 요청이에요. 서버마다 한 번에 하나만 받고, 곡을 넣을 수 있는 사람인지 확인해요. */
+	const queueMany = async (
+		guild: Guild,
+		{ guildId, userId }: PlayerWebPlayPlaylistRequest | PlayerWebPlayChartRequest,
+		run: (context: PlaylistPlaybackContext) => Promise<{ error: string } | { title: string; count: number }>
+	): Promise<Payload> => {
 		if (inFlight.has(guildId) || container.playlistPlayback.isLoading(guildId)) return { error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE };
-		const cooldownKey = `${guildId}:${request.userId}`;
+		const cooldownKey = `${guildId}:${userId}`;
 		if (Date.now() - (cooldowns.get(cooldownKey) ?? 0) < PLAY_COOLDOWN_MS) return { error: PLAY_TOO_FAST_MESSAGE };
 		cooldowns.set(cooldownKey, Date.now());
 		pruneCooldowns();
@@ -237,10 +246,8 @@ export function createPlayerWebResponder(): RedisBinding {
 			guildId,
 			() => ({ error: PREVIOUS_PLAY_IN_FLIGHT_MESSAGE }),
 			async () => {
-				const member = await fetchMember(guild, request.userId);
+				const member = await fetchMember(guild, userId);
 				if (!member) return { error: MEMBER_NOT_FOUND_MESSAGE };
-				const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
-				if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
 				const { canPlay } = await musicCapabilities(guild, member);
 				if (!canPlay) {
 					return {
@@ -249,28 +256,45 @@ export function createPlayerWebResponder(): RedisBinding {
 						)
 					};
 				}
-
-				const picked = request.trackIds ? new Set(request.trackIds) : null;
-				const entries = await container.db.playlistTrack.findMany({
-					where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
-					include: { track: true },
-					orderBy: { position: 'asc' },
-					take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
-				});
-				const tracks = entries.filter((entry) => entry.track);
-				if (!tracks.length) return { error: '재생할 곡이 없어요.' };
-
-				const playback = await resolvePlaybackMember(guild, request.userId);
+				const playback = await resolvePlaybackMember(guild, userId);
 				if ('error' in playback) return { error: playback.error };
 				const wasPlaying = Boolean(container.audio.getPlayer(guildId)?.queue.current);
-				const outcome = await container.playlistPlayback.playSavedTracksProgressive(
-					{ guildId, channelId: playback.textChannelId, member, user: { id: request.userId, username: playback.requester.username } },
-					tracks
-				);
-				return { play: { status: wasPlaying ? 'queued' : 'started', title: playlist.name.slice(0, 500), count: Math.max(1, outcome.total) } };
+				const outcome = await run({
+					guildId,
+					channelId: playback.textChannelId,
+					member,
+					user: { id: userId, username: playback.requester.username }
+				});
+				if ('error' in outcome) return outcome;
+				return {
+					play: { status: wasPlaying ? 'queued' : 'started', title: outcome.title.slice(0, 500), count: Math.max(1, outcome.count) }
+				};
 			}
 		);
 	};
+
+	const handlePlayPlaylist = (guild: Guild, request: PlayerWebPlayPlaylistRequest): Promise<Payload> =>
+		queueMany(guild, request, async (context) => {
+			const playlist = await container.db.playlist.findFirst({ where: { id: request.playlistId, userId: request.userId } });
+			if (!playlist) return { error: '플레이리스트를 찾을 수 없어요.' };
+			const picked = request.trackIds ? new Set(request.trackIds) : null;
+			const entries = await container.db.playlistTrack.findMany({
+				where: { playlistId: playlist.id, ...(picked ? { trackId: { in: [...picked] } } : {}) },
+				include: { track: true },
+				orderBy: { position: 'asc' },
+				take: PLAYER_WEB_MAX_PLAYLIST_PLAY_TRACKS
+			});
+			const tracks = entries.filter((entry) => entry.track);
+			if (!tracks.length) return { error: '재생할 곡이 없어요.' };
+			const outcome = await container.playlistPlayback.playSavedTracksProgressive(context, tracks);
+			return { title: playlist.name, count: outcome.total };
+		});
+
+	const handlePlayChart = (guild: Guild, request: PlayerWebPlayChartRequest): Promise<Payload> =>
+		queueMany(guild, request, async (context) => {
+			const chart = await container.crawler.fetchChart(request.chartId);
+			return { title: MUSIC_CHARTS[request.chartId].label, count: await playChart(context, chart.entries.slice(0, request.count)) };
+		});
 
 	const handleControl = async (guild: Guild, request: PlayerWebControlRequest): Promise<Payload> => {
 		const member = await fetchMember(guild, request.userId);
@@ -316,6 +340,10 @@ export function createPlayerWebResponder(): RedisBinding {
 					case 'play-playlist': {
 						const parsed = playerWebPlayPlaylistRequestSchema.safeParse(request);
 						return parsed.success ? await handlePlayPlaylist(guild, parsed.data) : rejectPayload();
+					}
+					case 'play-chart': {
+						const parsed = playerWebPlayChartRequestSchema.safeParse(request);
+						return parsed.success ? await handlePlayChart(guild, parsed.data) : rejectPayload();
 					}
 					case 'control': {
 						const parsed = playerWebControlRequestSchema.safeParse(request);

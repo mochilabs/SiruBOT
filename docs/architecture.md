@@ -269,7 +269,7 @@ graph TB
 | `POST /v1/image/{profile,member-card,nowplaying,ohaasa,ohaasa/top,weather,wrapped,flight}` · `POST /v1/image/member-card/{background,layer-image}` | Card rendering (all cards render with Takumi; PNG, or animated WebP for `member-card` when layers are animated or background is an animated GIF; no fallback renderer) · greeting upload normalization | — |
 | `POST /v1/ai/custom-command-{draft,refine}` | Custom command draft/refine (503 without a key) | — |
 | `POST /v1/playback/events` | Collect shard playback events (`services/playbackStore.ts`) | — |
-| `GET /v1/player/:guildId` (+ `/stream` SSE, `/voice-context`) · `POST /v1/internal/player/{search,play,play-playlist,control}` · `GET`/`POST`/`DELETE /v1/internal/player/(?:guildId/)filter-presets` | Web player and custom EQ presets | — |
+| `GET /v1/player/:guildId` (+ `/stream` SSE, `/voice-context`) · `POST /v1/internal/player/{search,play,play-playlist,play-chart,control}` · `GET`/`POST`/`DELETE /v1/internal/player/(?:guildId/)filter-presets` | Web player and custom EQ presets | — |
 | `GET /v1/guilds/:guildId/{channels,roles,members}` | Guild data from the bot's cache | — |
 | `POST /v1/internal/{guild-settings/invalidate,jtc/setup,security,bot-profile/set,greeting/send,bot-admin,panel/post,role-panel/validate-roles,giveaway/manage,ticket/close}` · `GET /v1/bot-profile/:guildId` · `GET /v1/greeting/state/:guildId` · `GET`/`POST`/`DELETE /v1/internal/incident-notice` · `DELETE /v1/guilds/:guildId/data` | Dashboard → bot relays, broadcasts, outage notice, and guild data retention purge | — |
 | `/v1/guilds/:guildId/social/subscriptions` (CRUD) · `/v1/social/{youtube,twitch}/resolve` · `/v1/social/chzzk/{search,profile}` | notifier proxy | — |

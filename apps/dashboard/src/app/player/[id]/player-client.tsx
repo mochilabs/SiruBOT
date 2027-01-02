@@ -105,15 +105,25 @@ function TrackRow({
 	);
 }
 
-export type LibraryTab = "top" | "recent" | "playlists";
+// The four share one row on a phone, so the labels stay about the same length.
+const LIBRARY_TABS = [
+	{ value: "top", label: "서버 인기" },
+	{ value: "recent", label: "최근 재생" },
+	{ value: "playlists", label: "내 목록" },
+	{ value: "chart", label: "음악 차트" },
+] as const;
+
+export type LibraryTab = (typeof LIBRARY_TABS)[number]["value"];
 
 export function LibraryTabs({ value, onChange }: { value: LibraryTab; onChange: (tab: LibraryTab) => void }) {
 	return (
 		<Tabs value={value} onValueChange={(key) => onChange(key as LibraryTab)} aria-label="곡 목록 보기" className="border-b border-border-subtle pb-1">
-			<TabsList className="w-full">
-				<TabsTrigger value="top" className="px-1 pointer-coarse:min-h-11">많이 듣는 곡</TabsTrigger>
-				<TabsTrigger value="recent" className="px-1 pointer-coarse:min-h-11">최근 재생</TabsTrigger>
-				<TabsTrigger value="playlists" className="px-1 pointer-coarse:min-h-11">내 플레이리스트</TabsTrigger>
+			<TabsList className="grid w-full grid-cols-4">
+				{LIBRARY_TABS.map(({ value: tab, label }) => (
+					<TabsTrigger key={tab} value={tab} className="min-w-0 px-1 pointer-coarse:min-h-11">
+						{label}
+					</TabsTrigger>
+				))}
 			</TabsList>
 		</Tabs>
 	);
