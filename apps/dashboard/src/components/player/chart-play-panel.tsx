@@ -58,7 +58,7 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 	return (
 		<div className="flex flex-col gap-3">
 			<Select value={chartId} onValueChange={(value) => value && setChartId(value as MusicChartId)}>
-				<SelectTrigger className="w-full pointer-coarse:min-h-11" aria-label="차트">
+				<SelectTrigger className="w-full data-[size=default]:h-10 pointer-coarse:data-[size=default]:h-12" aria-label="차트">
 					<SelectValue>{(value) => MUSIC_CHARTS[value as MusicChartId].label}</SelectValue>
 				</SelectTrigger>
 				<SelectContent>
@@ -70,10 +70,10 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 				</SelectContent>
 			</Select>
 			<div className="flex items-center gap-2">
-				<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="min-w-0 flex-1" value={count} options={COUNT_OPTIONS} onChange={setCount} />
+				<SegmentedControl label="몇 위까지 재생할까요" size="sm" className="h-10 min-w-0 flex-1 pointer-coarse:h-12" value={count} options={COUNT_OPTIONS} onChange={setCount} />
 				<Button
 					variant="primary"
-					className="shrink-0 pointer-coarse:min-h-11"
+					className="h-10 shrink-0 pointer-coarse:h-12"
 					icon={<Play size={14} aria-hidden />}
 					loading={pending}
 					disabled={!canPlay || pending || entries.length === 0}
