@@ -239,7 +239,7 @@ export const coreActions = {
 			build: (guild) =>
 				new ButtonBuilder()
 					.setEmoji(emoji('queue'))
-					.setLabel(guild.fairQueueEnabled ? '번갈아 재생 끄기' : '번갈아 재생 켜기')
+					.setLabel(guild.fairQueueEnabled ? '페어큐 끄기' : '페어큐 켜기')
 					.setStyle(ButtonStyle.Secondary)
 		}
 	},

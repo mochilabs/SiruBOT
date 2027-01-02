@@ -201,7 +201,7 @@ export function GuildEditForm({
           onChange={(checked) => setDraft((prev) => ({ ...prev, normalizationEnabled: checked }))}
         />
         <Switch
-          label="번갈아 재생"
+          label="페어큐 (FairQueue™)"
           size="sm"
           checked={current.fairQueueEnabled}
           onChange={(checked) => setDraft((prev) => ({ ...prev, fairQueueEnabled: checked }))}

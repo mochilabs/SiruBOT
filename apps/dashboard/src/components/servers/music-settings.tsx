@@ -23,6 +23,7 @@ import { GUILD_SETTINGS_DEFAULTS } from "@/lib/guild-settings-defaults";
 import { TTS_ANNOUNCE_ITEMS } from "@/lib/guild-settings-options";
 import type { GuildSettings } from "@/types/settings";
 
+import { FairQueueInfoTip } from "./fair-queue-info-tip";
 import { FeatureAdvanced, FeatureSection, SettingsToggleRow } from "./feature-layout";
 import { InstantSwitch } from "./instant-switch";
 import { MixerInfoTip } from "./mixer-info";
@@ -160,7 +161,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
 
   const controller = useMusicToggle("enableController", "재생 컨트롤러 메시지", "를", draft, panel, save);
   const panelLyrics = useMusicToggle("panelLyrics", "고정 패널 실시간 가사", "를", draft, panel, save);
-  const fairQueue = useMusicToggle("fairQueueEnabled", "번갈아 재생", "을", draft, panel, save);
+  const fairQueue = useMusicToggle("fairQueueEnabled", "페어큐", "를", draft, panel, save);
   const related = useMusicToggle("related", "추천곡 자동재생", "을", draft, panel, save);
   const silenceSkip = useMusicToggle("silenceSkip", "무음 스킵", "을", draft, panel, save);
   const normalization = useMusicToggle("normalizationEnabled", "볼륨 정규화", "를", draft, panel, save);
@@ -197,9 +198,10 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
                 />
               )}
               <SettingsToggleRow
-                title="번갈아 재생"
+                title="페어큐 (FairQueue™)"
+                extra={<FairQueueInfoTip />}
                 description="곡을 넣으면 신청한 사람끼리 한 곡씩 번갈아 나오게 놓아요."
-                control={<InstantSwitch binding={fairQueue} aria-label="번갈아 재생" />}
+                control={<InstantSwitch binding={fairQueue} aria-label="페어큐" />}
               />
               <SettingsToggleRow
                 title="추천곡 자동재생"

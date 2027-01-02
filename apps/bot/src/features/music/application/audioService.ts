@@ -421,7 +421,7 @@ export class AudioService {
 		try {
 			return (await this.deps.guildService.getGuild(guildId))?.fairQueueEnabled === true;
 		} catch (error) {
-			this.deps.logger.warn(`[audio] 번갈아 재생 설정 확인 실패 (guild ${guildId}): ${error}`);
+			this.deps.logger.warn(`[audio] 페어큐 설정 확인 실패 (guild ${guildId}): ${error}`);
 			return false;
 		}
 	}

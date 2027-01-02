@@ -163,7 +163,7 @@ describe('순수 판정 함수', () => {
 });
 
 describe('바로 다음에 넣기 권한', () => {
-	it('DJ 역할이 없으면 누구나 할 수 있지만 번갈아 재생 중에는 관리자나 혼자일 때만 돼요', () => {
+	it('DJ 역할이 없으면 누구나 할 수 있지만 페어큐를 켜면 관리자나 혼자일 때만 돼요', () => {
 		expect(canPlayNext(actor(), null, false)).toBe(true);
 		expect(canPlayNext(actor(), null, true)).toBe(false);
 		expect(canPlayNext(actor({ humansInVoiceChannel: 1 }), null, true)).toBe(true);
