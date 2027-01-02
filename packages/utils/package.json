@@ -127,6 +127,11 @@
 			"import": "./dist/charts.js",
 			"require": "./dist/charts.cjs"
 		},
+		"./playlistCover": {
+			"types": "./dist/playlistCover.d.ts",
+			"import": "./dist/playlistCover.js",
+			"require": "./dist/playlistCover.cjs"
+		},
 		"./crawlerContract": {
 			"types": "./dist/crawlerContract.d.ts",
 			"import": "./dist/crawlerContract.js",

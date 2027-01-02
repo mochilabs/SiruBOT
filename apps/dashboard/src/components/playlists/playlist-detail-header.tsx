@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Edit, Heart, Music, Plus, Settings, Trash2 } from "lucide-react";
+import { Clock, Edit, Music, Plus, Settings, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,8 +14,11 @@ import {
 import { FAVORITES_PLAYLIST_NAME } from "@/lib/playlist-constants";
 import type { Playlist } from "@/types/playlist";
 
+import { PlaylistCover } from "./playlist-cover";
+
 interface PlaylistDetailHeaderProps {
   playlist: Playlist;
+  covers: string[];
   stats: { count: number; duration: number };
   hasTracks: boolean;
   selecting: boolean;
@@ -28,6 +31,7 @@ interface PlaylistDetailHeaderProps {
 
 export function PlaylistDetailHeader({
   playlist,
+  covers,
   stats,
   hasTracks,
   selecting,
@@ -40,14 +44,11 @@ export function PlaylistDetailHeader({
   return (
     <Card padding="md">
       <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
-        <div className="min-w-48 flex-1">
+        <div className="flex min-w-48 flex-1 items-center gap-4">
+          <PlaylistCover covers={covers} favorites={playlist.name === FAVORITES_PLAYLIST_NAME} className="size-20 rounded-card sm:size-24" />
+          <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
             <h2 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight text-foreground lg:text-2xl">
-              {playlist.name === FAVORITES_PLAYLIST_NAME ? (
-                <Heart size={24} className="shrink-0 text-primary-text" />
-              ) : (
-                <Music size={24} className="shrink-0 text-primary-text" />
-              )}
               <span className="min-w-0 break-words">{playlist.name}</span>
             </h2>
           </div>
@@ -66,6 +67,7 @@ export function PlaylistDetailHeader({
             {playlist.description && (
               <p className="break-keep text-xs font-medium text-muted-foreground">{playlist.description}</p>
             )}
+          </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-end gap-2">

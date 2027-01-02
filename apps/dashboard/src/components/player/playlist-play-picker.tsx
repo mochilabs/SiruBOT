@@ -6,10 +6,12 @@ import { formatDuration } from "@sirubot/utils/time";
 import { ArrowLeft, Play } from "lucide-react";
 
 import { CheckBoxIcon } from "@/components/motion/check-box-icon";
+import { PlaylistCover } from "@/components/playlists/playlist-cover";
 import { Button } from "@/components/ui/button";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { playerErrorMessage } from "@/lib/player-error";
+import { FAVORITES_PLAYLIST_NAME } from "@/lib/playlist-constants";
 import { useAuthedSWR } from "@/lib/swr";
 import type { Playlist, PlaylistDetailResponse, Track } from "@/types/playlist";
 
@@ -150,6 +152,7 @@ export function PlaylistPlayPanel({ flow }: { flow: PlaylistPlayFlow }) {
 				<ul className="-mx-2 space-y-0.5">
 					{playlists.map((playlist) => (
 						<li key={playlist.id} className="flex min-w-0 items-center gap-1 rounded-row px-2 py-2 transition-colors duration-fast hover:bg-surface-2">
+							<PlaylistCover covers={playlist.covers} favorites={playlist.name === FAVORITES_PLAYLIST_NAME} className="mr-2 size-10" />
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm font-semibold text-foreground">{playlist.name}</p>
 								<p className="text-xs tabular-nums text-muted-foreground">{playlist._count?.tracks ?? 0}곡</p>
