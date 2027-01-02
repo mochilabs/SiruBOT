@@ -151,6 +151,12 @@ describe('차례가 되기 직전에 영상 찾기', () => {
 		expect(node.search).toHaveBeenCalledTimes(2);
 	});
 
+	it('영상을 찾기 전에도 차트의 앨범 그림이 있어요', () => {
+		const { create } = setup();
+		const artworkUrl = 'https://image.genie.co.kr/a.jpg';
+		expect(create().createPending({ ...song('하나'), artworkUrl }, { id: '1' }).info.artworkUrl).toBe(artworkUrl);
+	});
+
 	it('맞는 영상이 없는 곡은 빼고 그다음 곡을 찾아요', async () => {
 		const { charts, node, player, titles } = queueOf(['하나', '둘']);
 		node.search.mockResolvedValueOnce({ tracks: [] });

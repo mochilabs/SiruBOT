@@ -45,8 +45,13 @@ export class ChartTracks {
 	}
 
 	/** 대기열에 제목만 넣어 두는 곡이에요. */
-	public createPending({ title, artist }: ChartSong, requester: Track['requester']): UnresolvedTrack {
-		return this.attach({ info: { title, author: artist }, pluginInfo: {}, requester, userData: pendingUserData() });
+	public createPending({ title, artist, artworkUrl }: ChartSong, requester: Track['requester']): UnresolvedTrack {
+		return this.attach({
+			info: { title, author: artist, ...(artworkUrl ? { artworkUrl } : {}) },
+			pluginInfo: {},
+			requester,
+			userData: pendingUserData()
+		});
 	}
 
 	/** 누가 이미 튼 곡은 저장해 둔 길이와 그림까지 채우고, 영상이 없다고 확인된 곡은 빼요. 유튜브는 검색하지 않아요. */

@@ -231,7 +231,7 @@ function stubGet(path: string): unknown | undefined {
 		case "/player":
 			return { totalPlays: 128, recent: STUB_TRACKS.map((track, i) => ({ ...track, playedAt: stubIso(i / 4), requestedById: "1" })), top: STUB_TRACKS.map((track, i) => ({ ...track, playCount: 24 - i * 3 })) };
 		case "/player/charts/melon":
-			return { id: "melon", fetchedAt: Date.now(), entries: Array.from({ length: 100 }, (_, i) => ({ rank: i + 1, title: STUB_TRACKS[i % STUB_TRACKS.length]!.title, artist: STUB_TRACKS[i % STUB_TRACKS.length]!.artist })) };
+			return { id: "melon", fetchedAt: Date.now(), entries: Array.from({ length: 100 }, (_, i) => ({ rank: i + 1, title: STUB_TRACKS[i % STUB_TRACKS.length]!.title, artist: STUB_TRACKS[i % STUB_TRACKS.length]!.artist, artworkUrl: STUB_TRACKS[i % STUB_TRACKS.length]!.thumbnail })) };
 		case "/player/voice-context":
 			return { voice: { inVoice: true, voiceChannelName: "라운지", botVoiceChannelName: "라운지", canControl: true, canPlay: true } };
 		case "/player/search":

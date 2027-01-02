@@ -7,6 +7,7 @@ import { Play, Trophy } from "lucide-react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
+import { SafeArtwork } from "@/components/ui/safe-artwork";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -121,6 +122,7 @@ export function ChartPlayPanel({ guildId, canPlay }: { guildId: string; canPlay:
 						{entries.map((entry) => (
 							<li key={entry.rank} className="flex min-h-11 min-w-0 items-center gap-3 rounded-row px-2 py-1.5">
 								<span className="w-7 shrink-0 text-center text-sm font-bold tabular-nums text-foreground">{entry.rank}</span>
+								<SafeArtwork src={entry.artworkUrl} alt="" loading="lazy" className="size-10 shrink-0 rounded-control" />
 								<span className="min-w-0 flex-1">
 									<span className="block truncate text-sm font-semibold text-foreground">{entry.title}</span>
 									<span className="block truncate text-xs text-muted-foreground">{entry.artist}</span>

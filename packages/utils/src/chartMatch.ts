@@ -1,7 +1,7 @@
 import type { MusicChartEntry } from './charts.js';
 import { normalizeMetadata } from './trackIdentity.js';
 
-export type ChartSong = Pick<MusicChartEntry, 'title' | 'artist'>;
+export type ChartSong = Pick<MusicChartEntry, 'title' | 'artist' | 'artworkUrl'>;
 
 export interface ChartCandidate {
 	info: { title: string; author: string; duration: number; isStream: boolean };
