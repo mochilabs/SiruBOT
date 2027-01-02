@@ -9,6 +9,9 @@ import { useKeyboardInset } from "@/hooks/use-keyboard-inset"
 import { mergeStyle } from "@/lib/merge-style"
 import { cn } from "@/lib/utils"
 
+/** Paints the sheet's colour below it, so a keyboard height the browser got wrong never shows the page through a gap. */
+const BELOW_SHEET = "0 12rem 0 0 var(--color-card)"
+
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
@@ -49,7 +52,7 @@ function SheetContent({
   const keyboard = useKeyboardInset()
   const keyboardStyle =
     side === "bottom" && keyboard
-      ? { bottom: keyboard.bottom, maxHeight: keyboard.maxHeight }
+      ? { bottom: keyboard.bottom, maxHeight: keyboard.maxHeight, boxShadow: BELOW_SHEET }
       : undefined
   return (
     <SheetPortal>

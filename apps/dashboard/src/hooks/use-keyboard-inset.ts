@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 const KEYBOARD_MIN_PX = 100;
 /** Pinch-zoom also shrinks the visual viewport, so anything above 1x is never the keyboard. */
 const MAX_KEYBOARD_SCALE = 1.01;
+/** Android adds its autofill row after the keyboard is up, and some browsers send no event for it. */
+const SETTLE_MS = [120, 350, 800];
 
 export interface KeyboardInset {
 	/** Gap between the layout viewport bottom and the visual viewport bottom. */
@@ -38,16 +40,24 @@ export function useKeyboardInset(): KeyboardInset | null {
 			};
 			setInset((cur) => (cur && cur.bottom === next.bottom && cur.maxHeight === next.maxHeight && cur.centerTop === next.centerTop ? cur : next));
 		};
-		update();
-		vv.addEventListener("resize", update);
+		let timers: ReturnType<typeof setTimeout>[] = [];
+		const cancel = () => timers.forEach(clearTimeout);
+		const updateUntilSettled = () => {
+			update();
+			cancel();
+			timers = SETTLE_MS.map((ms) => setTimeout(update, ms));
+		};
+		updateUntilSettled();
+		vv.addEventListener("resize", updateUntilSettled);
 		vv.addEventListener("scroll", update);
-		document.addEventListener("focusin", update);
-		document.addEventListener("focusout", update);
+		document.addEventListener("focusin", updateUntilSettled);
+		document.addEventListener("focusout", updateUntilSettled);
 		return () => {
-			vv.removeEventListener("resize", update);
+			cancel();
+			vv.removeEventListener("resize", updateUntilSettled);
 			vv.removeEventListener("scroll", update);
-			document.removeEventListener("focusin", update);
-			document.removeEventListener("focusout", update);
+			document.removeEventListener("focusin", updateUntilSettled);
+			document.removeEventListener("focusout", updateUntilSettled);
 		};
 	}, []);
 	return inset;
