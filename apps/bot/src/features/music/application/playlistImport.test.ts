@@ -4,6 +4,8 @@ import { AudioService } from './audioService.ts';
 import { createPlaylistImport, uniquePlaylistName, type LoadedPlaylist } from './playlistImport.ts';
 import { createPlaylistPlayback } from './playlistPlayback.ts';
 
+vi.mock('node:dns/promises', () => ({ lookup: async () => [{ address: '93.184.216.34' }] }));
+
 const YOUTUBE = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&index=2';
 const YOUTUBE_CLEAN = 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
 const SPOTIFY_ID = '37i9dQZF1DXcBWIGoYBM5M';
