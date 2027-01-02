@@ -12,7 +12,6 @@ export interface ChartStoreDeps {
 	fetchHtml: FetchHtml;
 	logger: { info(message: string): void; warn(message: string): void };
 	refreshMs: number;
-	onRefreshed?: () => void;
 	now?: () => number;
 }
 
@@ -42,17 +41,11 @@ export class ChartStore {
 		return chart && this.now() - chart.fetchedAt <= MAX_AGE_MS ? chart : null;
 	}
 
-	/** `sources`에 적힌 순서예요. 곡을 미리 찾을 때 앞의 차트부터 준비돼요. */
-	public allEntries(): MusicChartEntry[] {
-		return this.deps.sources.flatMap(({ id }) => this.charts.get(id)?.entries ?? []);
-	}
-
 	public async refresh(source: ChartSource): Promise<boolean> {
 		try {
 			const entries = checkEntries(await source.fetch(this.deps.fetchHtml));
 			this.charts.set(source.id, musicChartSchema.parse({ id: source.id, fetchedAt: this.now(), entries }));
 			this.deps.logger.info(`${source.id} 차트 ${entries.length}곡을 읽었어요.`);
-			this.deps.onRefreshed?.();
 			return true;
 		} catch (error) {
 			this.deps.logger.warn(`${source.id} 차트를 읽지 못해 마지막 차트를 유지해요: ${error instanceof Error ? error.message : String(error)}`);

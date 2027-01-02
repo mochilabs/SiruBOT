@@ -19,9 +19,7 @@ export const musicChartIdSchema = z.enum(MUSIC_CHART_IDS);
 export const musicChartEntrySchema = z.object({
 	rank: z.number().int().min(1).max(MUSIC_CHART_SIZE),
 	title: z.string().min(1).max(300),
-	artist: z.string().min(1).max(300),
-	/** 미리 찾아 둔 유튜브 곡의 Lavalink 데이터예요. 아직 못 찾았으면 없어요. */
-	encoded: z.string().min(1).max(10_000).optional()
+	artist: z.string().min(1).max(300)
 });
 export type MusicChartEntry = z.infer<typeof musicChartEntrySchema>;
 
