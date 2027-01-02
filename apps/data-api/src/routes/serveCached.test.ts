@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataApiError, serveCached } from './serveCached.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { breaker } from '../utils/breaker.ts';
-import { ProxyUnavailableError } from '../utils/proxyPool.ts';
 
 describe('serveCached', () => {
 	afterEach(async () => {
@@ -189,18 +188,6 @@ describe('serveCached', () => {
 		await expect(serveCached(base)).rejects.toMatchObject({ status: 404 });
 		await expect(serveCached(base)).rejects.toMatchObject({ status: 404 });
 		expect(fetchFresh).toHaveBeenCalledTimes(2);
-	});
-
-	it('나갈 경로가 모두 막히면(ProxyUnavailableError) 503을 던지고 회로엔 기록하지 않는다', async () => {
-		const fetchFresh = vi.fn(async () => {
-			throw new ProxyUnavailableError('chapters', 'all routes cooling down');
-		});
-		for (let i = 0; i < 6; i++) {
-			await expect(
-				serveCached({ route: 'test-blocked', key: `blocked-${i}`, ttlSeconds: 60, provider: 'provider-blocked', fetchFresh })
-			).rejects.toMatchObject({ status: 503, code: 'upstream_blocked' });
-		}
-		expect(breaker.snapshot()['provider-blocked']).toBeUndefined();
 	});
 
 	it('ttlSeconds 함수로 결과마다 캐시 기간을 정한다', async () => {

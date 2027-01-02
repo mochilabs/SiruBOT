@@ -1,0 +1,33 @@
+{
+    "name": "@sirubot/crawler",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "lint": "prettier --check \"src/**/*.ts\"",
+        "lint:fix": "prettier --write \"src/**/*.ts\"",
+        "test": "vitest run --passWithNoTests --config ../../vitest.config.ts",
+        "typecheck": "tsc --noEmit",
+        "build": "tsup",
+        "watch": "tsup --watch",
+        "start": "node --enable-source-maps .",
+        "measure:lyrics": "node --enable-source-maps dist/scripts/lyricsCoverage.js"
+    },
+    "dependencies": {
+        "@sirubot/app-kit": "*",
+        "@sirubot/utils": "*",
+        "fastify": "^5.12.7",
+        "js-yaml": "^4.3.3",
+        "node-html-parser": "^9.1.0",
+        "undici": "^7.30.1",
+        "youtubei.js": "18.3.0",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@prisma/adapter-pg": "^7.10.1",
+        "@sirubot/prisma": "*",
+        "@types/js-yaml": "^4.0.9"
+    }
+}

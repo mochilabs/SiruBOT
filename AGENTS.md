@@ -1,6 +1,6 @@
 # SiruBOT Agent Instructions
 
-Discord music bot monorepo (Turborepo + Yarn 4, Node 22+, ESM). Apps: `bot` (Sapphire + lavalink-client), `dashboard` (Next.js, :3000), `shardmanager` (:3001), `data-api` (gateway, Redis hub, LLM jobs, :3002), `storage` (public asset URLs, :3003), `notifier` (stream alerts → webhooks, :3004). Packages: `prisma`, `utils`, `app-kit` (shared Fastify auth/env/logger), `shardclient`, `isrc` (ISRC lookup for the track chart), `cards` (Takumi card nodes shared by data-api and the dashboard).
+Discord music bot monorepo (Turborepo + Yarn 4, Node 22+, ESM). Apps: `bot` (Sapphire + lavalink-client), `dashboard` (Next.js, :3000), `shardmanager` (:3001), `data-api` (gateway, Redis hub, LLM jobs, :3002), `storage` (public asset URLs, :3003), `notifier` (stream alerts → webhooks, :3004), `crawler` (everything read from other people's sites: charts, YouTube captions and chapters, lyrics, flights, horoscope source, :3005). Packages: `prisma`, `utils`, `app-kit` (shared Fastify auth/env/logger), `shardclient`, `isrc` (ISRC lookup for the track chart), `cards` (Takumi card nodes shared by data-api and the dashboard).
 
 - Per-package rules: read the package's `AGENTS.md` before working in it (every app and package has one). This file holds only what applies across packages.
 - Docs under `docs/` are English; cite file paths, never line numbers. `docs/` holds only documents linked from the root `README.md`; working notes (plans, audits, changelogs) go in `Localdocs/` (gitignored). References: `docs/architecture.md`, `docs/api-{dashboard,data-api}.md`, `docs/setup-dev.md`, `docs/runbook-production.md`.
@@ -13,9 +13,10 @@ Discord music bot monorepo (Turborepo + Yarn 4, Node 22+, ESM). Apps: `bot` (Sap
 | bot | health only, `HEALTH_PORT` 8080 | `GET /` | PostgreSQL, Redis, a Lavalink node. data-api for gateway features (weather, lyrics, cards). Dev mode needs no shardmanager |
 | dashboard | 3000 | none | PostgreSQL, Discord OAuth app. data-api + a running bot for channel/role/player features |
 | shardmanager | 3001 | `GET /api/health` | `DISCORD_TOKEN` and `AUTH_KEY`. Redis is optional (remembers assignments). Production bots require it; dev bots skip it |
-| data-api | 3002 | `GET /api/health` | Its auth key. Redis for hubs, PostgreSQL for memory tidy, ISRC and Wrapped |
+| data-api | 3002 | `GET /api/health` | Its auth key. Redis for hubs, PostgreSQL for memory tidy, ISRC and Wrapped. crawler for lyrics and the horoscope |
 | storage | 3003 | `GET /health` | Its auth key and `STORAGE_PUBLIC_URL`. No DB |
 | notifier | 3004 | `GET /health` | Its auth key and PostgreSQL. Redis plus a running bot to create webhooks |
+| crawler | 3005 | `GET /health` | Its auth key. No DB or Redis |
 
 Backend apps run from `dist/`: build first (`yarn workspace @sirubot/<app> build`, or keep `yarn watch` running), then `yarn workspace @sirubot/<app> start`. `docker/docker-compose.yml` starts Redis, PostgreSQL and a plugin-less Lavalink (no YouTube or mixer; `docs/setup-dev.md`).
 
@@ -40,6 +41,8 @@ Backend apps run from `dist/`: build first (`yarn workspace @sirubot/<app> build
 
 ## Cross-app communication
 
+Reading other people's sites belongs to crawler; our own data, the bot relay, LLM and rendering stay in data-api.
+
 Apps never import each other. Contact points: Redis pub/sub, HTTP with a shared key, the shardmanager WS protocol.
 
 - **Redis channel names and schemas live only in `packages/utils/src/redisChannels.ts`**, bundled as contracts in `redisContract.ts` (`defineRedisRpc`, `defineRedisEvent`, `defineRedisGuildEvent`). Never hardcode channel strings; wire strings must stay byte-identical across a rolling deploy (`redisContract.test.ts` pins them).
@@ -52,7 +55,7 @@ Apps never import each other. Contact points: Redis pub/sub, HTTP with a shared 
 
 - Each app has its own `.env`. Never print or commit secrets.
 - `Authorization` carries the **raw key, no `Bearer`**.
-- data-api, notifier and storage refuse to start without `<APP>_AUTH_KEY ?? AUTH_KEY`. bot, dashboard and data-api share the key; without it the dashboard skips every call and channel/role/player features look like 502s.
+- data-api, notifier, storage and crawler refuse to start without `<APP>_AUTH_KEY ?? AUTH_KEY`. bot, dashboard and data-api share the key; without it the dashboard skips every call and channel/role/player features look like 502s.
 - In production (`NODE_ENV=production`), bot, data-api and notifier also need `REDIS_AUTH_KEY` or `AUTH_KEY` to sign Redis messages, or they refuse to start.
 - At-rest encryption uses dedicated keys, never the auth keys: `DATA_ENCRYPTION_KEY` (notifier webhook tokens, data-api ticket transcripts, and `UserMemory`/`ChannelChatHistory` content shared by bot, data-api and dashboard) and `TOKEN_ENCRYPTION_KEY` (dashboard OAuth tokens).
 - Read and write `UserMemory` and `ChannelChatHistory` content only through `UserMemoryStore`/`ChannelChatHistoryStore` in `@sirubot/utils/privateData`, which seal and open it. `privateData.guard.test.ts` fails on direct Prisma reads or writes of those models (`count`, `delete` and `deleteMany` are fine). Filter on content columns only for null-ness: the stored value is ciphertext. Production refuses to start without them, and service auth keys must be 32+ random characters there (`assertStrongKey` in `packages/app-kit`).

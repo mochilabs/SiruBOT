@@ -4,7 +4,7 @@ import { sharedCache } from '../utils/cache.ts';
 import { metrics } from '../utils/metrics.ts';
 import { serveCached } from './serveCached.ts';
 import { sendError } from './common.ts';
-import { fetchOhaasaRaw, getTodayDateString, ohaasaCacheKey } from '../providers/ohaasa.ts';
+import { fetchOhaasaRaw } from '../providers/crawlerClient.ts';
 import type { DailyHoroscope } from '../providers/types.ts';
 import { translateDaily } from '../providers/translate.ts';
 import type { OpenAICompatTranslationProvider } from '../providers/translate.ts';
@@ -12,6 +12,8 @@ import { lastGoodDaily } from '../services/ohaasaScheduler.ts';
 import { getDb } from '../services/db.ts';
 import { readOhaasaHistory, recordOhaasaRanks } from '../services/ohaasaHistory.ts';
 import { ohaasaHistoryQuerySchema } from '@sirubot/utils/dataApiContract';
+import { horoscopeDayKey } from '@sirubot/utils/kst';
+import { ohaasaCacheKey } from '../services/ohaasaCache.ts';
 import { DataApiError } from './serveCached.ts';
 
 const logger = getLogger('ohaasaRoute');
@@ -31,7 +33,7 @@ async function readTranslated(date: string): Promise<DailyHoroscope | null> {
 export function registerOhaasaRoutes(fastify: FastifyInstance, deps: { translationProvider: OpenAICompatTranslationProvider }): void {
 	fastify.get('/v1/ohaasa', async (_request, reply) => {
 		try {
-			const today = getTodayDateString();
+			const today = horoscopeDayKey();
 			const { data, cached } = await serveCached({
 				route: 'ohaasa',
 				key: ohaasaCacheKey(today),

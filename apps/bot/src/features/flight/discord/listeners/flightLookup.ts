@@ -5,6 +5,7 @@ import { findFlightMentions, MemoryCache } from '@sirubot/utils';
 import { usageFeatureKey } from '@sirubot/utils/modules';
 import { dataApiAuthHeaders, gatewayBaseUrl } from '../../../../lib/dataApi.ts';
 import { getConfig } from '../../../../lib/config.ts';
+import { requestFlightStatus } from '../../../../services/crawlerClient.ts';
 import { getChatToolSettings } from '../../../../services/guildSettings/chatPolicy.ts';
 import { isMessageFeatureEnabled } from '../../../../services/guildSettings/modules.ts';
 import { resolveChannelToggle } from '../../../../services/guildSettings/types.ts';
@@ -48,7 +49,10 @@ export class FlightLookupListener extends Listener {
 			}
 
 			this.container.usageRecorder?.record(message.guildId, usageFeatureKey('msg', 'flight'));
-			const result = await lookupFlight({ logger: this.container.logger, baseUrl: gatewayBaseUrl, authHeaders: dataApiAuthHeaders }, mention);
+			const result = await lookupFlight(
+				{ logger: this.container.logger, baseUrl: gatewayBaseUrl, authHeaders: dataApiAuthHeaders, requestStatus: requestFlightStatus },
+				mention
+			);
 			const payload = flightReplyPayload(result, `${mention.iata}${mention.number}`);
 			const existing = await this.findReply(message);
 			if (!existing) {

@@ -38,6 +38,7 @@ import { SessionMessages } from '../lib/sessionMessages.ts';
 import { fetchCommandIndex } from '../discord/utils/commandMentions.ts';
 import { AiMemoryService, ChannelHistoryStore, MemoryPromotionJobs, createAiChat, createAiTools } from '../features/ai-chat/index.ts';
 import { createTicketCloseResponder, createTicketService, ticketMessages } from '../features/tickets/index.ts';
+import { createCrawlerClient } from '../services/crawlerClient.ts';
 import { createDataApiClient } from '../services/dataApiClient.ts';
 import { WebhookRelay } from '../services/webhookRelay.ts';
 import { createCustomCommandStore, createSlashRegistry } from '../features/custom-commands/index.ts';
@@ -88,6 +89,7 @@ import {
 	requesterIdOf,
 	RELATED_TRACK_REQUESTER_ID,
 	type MusicPlayServiceDeps,
+	ChartTrackResolver,
 	createPlaylistPlayback,
 	playbackMessages,
 	handleMixerNeedNext,
@@ -281,6 +283,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 		};
 		container.lavalink = lavalink;
 		container.dataApi = createDataApiClient({ logger: appLogger, getConfig: () => getConfig().dataApi });
+		container.crawler = createCrawlerClient({ getConfig: () => getConfig().crawler });
 		container.webhookRelay = new WebhookRelay({ logger: appLogger, getBotUser: () => container.client.user });
 		container.guildService = new GuildService({ db: container.db });
 		setContextThemeResolver(currentGuildTheme);
@@ -330,6 +333,7 @@ export class BotApplication<T extends boolean> extends SapphireClient<T> {
 			logger: appLogger
 		});
 		container.stoppables.push(container.playlistPlayback);
+		container.chartTracks = new ChartTrackResolver();
 		container.ttsService = new TtsService({ logger: appLogger, getTtsConfig });
 		container.ttsUserSettings = new TtsUserSettingsService({ db: container.db, logger: appLogger });
 		container.ttsPronunciation = new TtsPronunciationService({ db: container.db, logger: appLogger });

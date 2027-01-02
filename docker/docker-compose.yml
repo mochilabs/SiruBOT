@@ -3,7 +3,7 @@
 # 기본(인프라만): redis, postgres, lavalink
 #   docker compose -f docker/docker-compose.yml up -d
 #
-# 앱까지 컨테이너로 올리기(bot, dashboard, shardmanager, data-api, storage, notifier):
+# 앱까지 컨테이너로 올리기(bot, dashboard, shardmanager, data-api, storage, notifier, crawler):
 #   docker compose -f docker/docker-compose.yml --profile apps up -d --build
 #
 # 앱은 보통 호스트에서 `yarn dev` / `yarn watch`로 돌리고, 인프라만 compose를 쓰는 걸 권장해요.
@@ -72,6 +72,7 @@ services:
       # 프로덕션 이미지(NODE_ENV=production)는 32자 이상의 강한 키가 필요하고, DATA_ENCRYPTION_KEY는 AUTH_KEY와 달라야 해요.
       # AUTH_KEY는 모든 서비스 간에 같아야 해요 (host 환경변수 우선, 로컬 compose용 기본값).
       SHARD_MANAGER_URL: ws://shardmanager:3001/ws
+      CRAWLER_URL: http://crawler:3005
       DATA_API_URL: http://data-api:3002
       STORAGE_URL: http://storage:3003
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
@@ -120,6 +121,7 @@ services:
       REDIS_URL: redis://redis:6379
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/sirubot
       NOTIFIER_URL: http://notifier:3004
+      CRAWLER_URL: http://crawler:3005
       STORAGE_URL: http://storage:3003
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-local-dev-data-enc-key-32-chars-min-02}
@@ -175,6 +177,21 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  crawler:
+    profiles: [apps]
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: crawler
+    ports:
+      - "3005:3005"
+    env_file:
+      - path: ../apps/crawler/.env
+        required: false
+    environment:
+      AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
     restart: unless-stopped
 
   dashboard:

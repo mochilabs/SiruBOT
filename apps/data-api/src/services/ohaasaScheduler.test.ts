@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sharedCache } from '../utils/cache.ts';
-import * as ohaasa from '../providers/ohaasa.ts';
+import * as crawler from '../providers/crawlerClient.ts';
 import { refreshOnce } from './ohaasaScheduler.ts';
 
 describe('ohaasaScheduler refreshOnce', () => {
@@ -9,7 +9,7 @@ describe('ohaasaScheduler refreshOnce', () => {
 	});
 
 	it('failClosedWhenConfigured 옵션으로 락을 요청하고 실패 시 번역을 실행하지 않아요', async () => {
-		vi.spyOn(ohaasa, 'fetchOhaasaRaw').mockResolvedValue({
+		vi.spyOn(crawler, 'fetchOhaasaRaw').mockResolvedValue({
 			date: '2027/01/01',
 			source: 'ohaasa',
 			translated: false,

@@ -14,7 +14,7 @@ import {
 	weatherCardSchema,
 	wrappedCardSchema
 } from '@sirubot/utils/dataApiContract';
-import { deduped } from '../utils/dedup.ts';
+import { deduped } from '@sirubot/app-kit';
 import { metrics } from '../utils/metrics.ts';
 import { DataApiError } from './serveCached.ts';
 import { sendDomainError, sendError } from './common.ts';

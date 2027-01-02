@@ -122,6 +122,26 @@
 			"import": "./dist/delivery.js",
 			"require": "./dist/delivery.cjs"
 		},
+		"./charts": {
+			"types": "./dist/charts.d.ts",
+			"import": "./dist/charts.js",
+			"require": "./dist/charts.cjs"
+		},
+		"./crawlerContract": {
+			"types": "./dist/crawlerContract.d.ts",
+			"import": "./dist/crawlerContract.js",
+			"require": "./dist/crawlerContract.cjs"
+		},
+		"./lyricsQuery": {
+			"types": "./dist/lyricsQuery.d.ts",
+			"import": "./dist/lyricsQuery.js",
+			"require": "./dist/lyricsQuery.cjs"
+		},
+		"./chartMatch": {
+			"types": "./dist/chartMatch.d.ts",
+			"import": "./dist/chartMatch.js",
+			"require": "./dist/chartMatch.cjs"
+		},
 		"./birthday": {
 			"types": "./dist/birthday.d.ts",
 			"import": "./dist/birthday.js",

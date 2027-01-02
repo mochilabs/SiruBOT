@@ -1,30 +1,25 @@
 import type { FastifyInstance } from 'fastify';
 import {
-	chaptersQuerySchema,
 	deliveryCarriersQuerySchema,
 	deliveryTrackQuerySchema,
 	lyricsQuerySchema,
 	sponsorBlockQuerySchema,
-	weatherQuerySchema,
-	youtubeSuggestionsQuerySchema
+	weatherQuerySchema
 } from '@sirubot/utils/dataApiContract';
 import { normalizeTrackingNumber } from '@sirubot/utils/delivery';
+import type { CrawlerLyrics } from '@sirubot/utils/crawlerContract';
+import { lyricsCacheKey, lyricsTrackCacheKey } from '@sirubot/utils/lyricsQuery';
 import type { WeatherScope } from '@sirubot/utils/weather';
 import { DataApiError, serveCached } from './serveCached.ts';
 import { sendDomainError, sendError } from './common.ts';
-import { fetchLyrics, lyricsCacheKey, lyricsTrackCacheKey } from '../providers/lyrics.ts';
-import { fetchLyricsForTrack, isLyricsProviderEnabled } from '../providers/lyricsSearch.ts';
-import { LyricsNotFoundError } from '../providers/lyricsShared.ts';
-import type { LyricsResult } from '../providers/types.ts';
+import { lyricsProviderFilter, searchLyrics, searchTrackLyrics } from '../providers/crawlerClient.ts';
 import { fetchWeather, weatherCacheKey } from '../providers/weather.ts';
 import { deliveryTrackCacheKey, searchDeliveryCarriers, trackDelivery } from '../providers/delivery.ts';
-import { chaptersCacheKey, fetchYouTubeChaptersFresh } from '../providers/chapters.ts';
 import { fetchSponsorBlockSegmentsFresh, sponsorBlockCacheKey, sponsorBlockSegmentsSchema } from '../providers/sponsorblock.ts';
 import { sharedCache } from '../utils/cache.ts';
 import { getDb } from '../services/db.ts';
 import { LyricsTranslator } from '../services/lyricsTranslation.ts';
 import type { RouteDeps } from './index.ts';
-import { fetchYouTubeSuggestionsFresh, youtubeSuggestionsCacheKey } from '../providers/youtubeSuggestions.ts';
 
 /** 싱크까지 맞는 가사는 바뀔 일이 거의 없어요. 규칙이 바뀌면 키 버전을 올려서 버려요. */
 const LYRICS_TTL_SECONDS = 365 * 24 * 3600;
@@ -34,7 +29,7 @@ const LYRICS_RETRY_TTL_SECONDS = 15 * 60;
 const LYRICS_REFRESH_COOLDOWN_SECONDS = 10 * 60;
 const WEATHER_TTL_SECONDS = 15 * 60;
 
-function lyricsTtlSeconds(lyrics: LyricsResult): number {
+function lyricsTtlSeconds(lyrics: CrawlerLyrics): number {
 	if (lyrics.syncedLyrics && lyrics.timing !== 'near') return LYRICS_TTL_SECONDS;
 	return lyrics.complete === false ? LYRICS_RETRY_TTL_SECONDS : LYRICS_IMPERFECT_TTL_SECONDS;
 }
@@ -53,26 +48,23 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 			const { q, title, artist, durationMs, source, videoId, refresh, translation: translationMode } = lyricsQuerySchema.parse(request.query);
 			const track = title ? { title, artist, durationMs, sourceName: source ?? null, videoId: videoId ?? null } : null;
 			const key = track ? lyricsTrackCacheKey(track) : lyricsCacheKey(q!);
-			const { data, cached } = await serveCached({
+			const isEnabled = await lyricsProviderFilter();
+			const { data, cached } = await serveCached<CrawlerLyrics>({
 				route: 'lyrics',
 				key,
 				ttlSeconds: lyricsTtlSeconds,
 				negativeTtlSeconds: LYRICS_MISS_TTL_SECONDS,
-				accept: (d) => !d.provider || isLyricsProviderEnabled(d.provider),
+				accept: (d) => !d.provider || isEnabled(d.provider),
 				refresh: refresh ? await claimLyricsRefresh(key) : false,
 				fetchFresh: async () => {
-					try {
-						return await (track ? fetchLyricsForTrack(track) : fetchLyrics(q!));
-					} catch (error) {
-						if (error instanceof LyricsNotFoundError)
-							throw new DataApiError(
-								404,
-								'lyrics_not_found',
-								'가사를 찾을 수 없어요.',
-								error.complete ? LYRICS_MISS_TTL_SECONDS : LYRICS_RETRY_TTL_SECONDS
-							);
-						throw error;
-					}
+					const { result, complete } = await (track ? searchTrackLyrics(track) : searchLyrics(q!));
+					if (result) return result;
+					throw new DataApiError(
+						404,
+						'lyrics_not_found',
+						'가사를 찾을 수 없어요.',
+						complete ? LYRICS_MISS_TTL_SECONDS : LYRICS_RETRY_TTL_SECONDS
+					);
 				},
 				validate: (d) => Boolean(d.plainLyrics || d.syncedLyrics)
 			});
@@ -125,40 +117,6 @@ export function registerCacheProviderRoutes(fastify: FastifyInstance, deps: Pick
 			return reply.send({ carriers: await searchDeliveryCarriers(q) });
 		} catch (error) {
 			if (error instanceof Error && error.name === 'DeliveryError') return sendDomainError(reply, error, 'delivery_error');
-			return sendError(reply, error);
-		}
-	});
-
-	fastify.get('/v1/chapters', async (request, reply) => {
-		try {
-			const { videoId, durationMs } = chaptersQuerySchema.parse(request.query);
-			const { data, cached } = await serveCached({
-				route: 'chapters',
-				key: chaptersCacheKey(videoId, durationMs),
-				ttlSeconds: (chapters) => (chapters.length > 0 ? 12 * 3600 : 3600),
-				provider: 'youtube',
-				fetchFresh: () => fetchYouTubeChaptersFresh(videoId, durationMs),
-				validate: (d) => Array.isArray(d)
-			});
-			return reply.send({ chapters: data, _cached: cached });
-		} catch (error) {
-			return sendError(reply, error);
-		}
-	});
-
-	fastify.get('/v1/youtube/suggestions', async (request, reply) => {
-		try {
-			const { q } = youtubeSuggestionsQuerySchema.parse(request.query);
-			const { data, cached } = await serveCached({
-				route: 'youtube-suggestions',
-				key: youtubeSuggestionsCacheKey(q),
-				ttlSeconds: 10 * 60,
-				provider: 'youtube',
-				fetchFresh: () => fetchYouTubeSuggestionsFresh(q),
-				validate: (suggestions) => Array.isArray(suggestions)
-			});
-			return reply.send({ suggestions: data, _cached: cached });
-		} catch (error) {
 			return sendError(reply, error);
 		}
 	});

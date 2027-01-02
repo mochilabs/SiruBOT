@@ -321,26 +321,6 @@ export const deliveryCarriersQuerySchema = z.object({
 	q: z.string().trim().max(100).default('')
 });
 
-export const chaptersQuerySchema = z.object({
-	videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
-	durationMs: z.coerce
-		.number()
-		.int()
-		.positive()
-		.max(12 * 3600_000)
-});
-
-export interface YouTubeChapter {
-	name: string;
-	start: number;
-	end: number;
-	duration: number;
-}
-
-export const youtubeSuggestionsQuerySchema = z.object({
-	q: z.string().trim().min(2).max(100)
-});
-
 export const sponsorBlockQuerySchema = z.object({
 	videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/)
 });

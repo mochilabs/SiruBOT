@@ -8,7 +8,11 @@ import { assertSafeMusicUrlTargets } from './queryGuard.ts';
 import { lookupSource } from './source.ts';
 import type { AudioService } from './audioService.ts';
 
-type SavedTrack = { track: { title: string; url: string; source: string } };
+type SavedTrack = {
+	track: { title: string; url: string; source: string };
+	/** 검색어로 저장된 곡을 찾는 방법이에요. 없으면 `url`을 불러와 첫 결과를 써요. */
+	resolve?: (node: SearchNode, requester: unknown) => Promise<Track | undefined>;
+};
 export interface PlaylistRequesterMember {
 	voice: { channelId: string | null; deaf: boolean | null };
 }
@@ -53,9 +57,10 @@ async function track<T>(control: LoadControl, task: Promise<T>): Promise<T> {
 	}
 }
 
-type SearchNode = {
+export type SearchNode = {
 	connected?: boolean;
 	search: (query: { query: string; source: ReturnType<typeof lookupSource> }, requester: unknown) => Promise<{ tracks: Track[] }>;
+	decode: { singleTrack: (encoded: string, requester: unknown) => Promise<Track | null> };
 };
 
 export function createPlaylistPlayback(deps: PlaylistPlaybackDeps) {
@@ -82,13 +87,14 @@ async function resolveTracks(node: SearchNode, tracks: SavedTrack[], user: unkno
 	for (let start = 0; start < tracks.length; start += SEARCH_BATCH_SIZE) {
 		const batch = tracks.slice(start, start + SEARCH_BATCH_SIZE);
 		const results = await Promise.allSettled(
-			batch.map(async ({ track }) => {
+			batch.map(async ({ track, resolve }) => {
+				if (resolve) return resolve(node, user);
 				await assertSafeMusicUrlTargets(track.url);
-				return node.search({ query: track.url, source: lookupSource(track.source) }, user);
+				return (await node.search({ query: track.url, source: lookupSource(track.source) }, user)).tracks[0];
 			})
 		);
 		for (const [index, result] of results.entries()) {
-			const track = result.status === 'fulfilled' ? result.value.tracks[0] : undefined;
+			const track = result.status === 'fulfilled' ? result.value : undefined;
 			if (track) resolved.push(track);
 			else failed.push(batch[index]!.track.title);
 		}
