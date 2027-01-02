@@ -33,6 +33,7 @@ on:
           - data-api
           - storage
           - notifier
+          - crawler
 env:
   REGISTRY: ghcr.io
 
@@ -58,6 +59,7 @@ jobs:
       data-api: ${{ steps.filter.outputs.data-api }}
       storage: ${{ steps.filter.outputs.storage }}
       notifier: ${{ steps.filter.outputs.notifier }}
+      crawler: ${{ steps.filter.outputs.crawler }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -87,6 +89,7 @@ jobs:
             set_app data-api
             set_app storage
             set_app notifier
+            set_app crawler
             exit 0
           fi
 
@@ -115,12 +118,14 @@ jobs:
           if check "^(apps/data-api/|$SHARED)"; then DATAAPI=true; else DATAAPI=false; fi
           if check "^(apps/storage/|$SHARED)"; then STORAGE=true; else STORAGE=false; fi
           if check "^(apps/notifier/|$SHARED)"; then NOTIFIER=true; else NOTIFIER=false; fi
+          if check "^(apps/crawler/|$SHARED)"; then CRAWLER=true; else CRAWLER=false; fi
           echo "bot=$BOT" >> "$GITHUB_OUTPUT"
           echo "dashboard=$DASHBOARD" >> "$GITHUB_OUTPUT"
           echo "shardmanager=$SHARD" >> "$GITHUB_OUTPUT"
           echo "data-api=$DATAAPI" >> "$GITHUB_OUTPUT"
           echo "storage=$STORAGE" >> "$GITHUB_OUTPUT"
           echo "notifier=$NOTIFIER" >> "$GITHUB_OUTPUT"
+          echo "crawler=$CRAWLER" >> "$GITHUB_OUTPUT"
 
   build-beta:
     needs: [checks, changes]
@@ -129,7 +134,7 @@ jobs:
     environment: beta
     strategy:
       matrix:
-        app: [bot, dashboard, shardmanager, data-api, storage, notifier]
+        app: [bot, dashboard, shardmanager, data-api, storage, notifier, crawler]
       fail-fast: false
 
     permissions:

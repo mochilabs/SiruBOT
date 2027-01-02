@@ -285,6 +285,36 @@ describe('queue view state is per view, not per player', () => {
 		expect(mocks.skip).not.toHaveBeenCalled();
 	});
 
+	it('내 곡이 2곡 이상일 때만 "내 곡 모두 빼기"가 보이고, DJ가 아니어도 써요', async () => {
+		player.queue.tracks[3]!.requester.id = USER_A;
+		expect(idFor(render(player, USER_A, 1), 'mine')).toBeUndefined();
+		player.queue.tracks[20]!.requester.id = USER_A;
+		mocks.allowed.mockResolvedValue(false);
+
+		const clicked = await click(USER_A, idFor(render(player, USER_A, 1), 'mine'));
+
+		expect(player.queue.tracks).toHaveLength(33);
+		expect(mocks.authorize).toHaveBeenCalledWith(expect.anything(), { dj: false });
+		expect(JSON.stringify(clicked.editReply.mock.calls[0]![0])).toContain('2곡');
+	});
+
+	it('DJ가 아니면 남의 곡을 모두 뺄 수 없고, DJ는 곡 수를 확인한 뒤 빼요', async () => {
+		player.queue.tracks[0]!.requester.id = USER_B;
+		player.queue.tracks[1]!.requester.id = USER_B;
+		const removeId = idFor(renderTrack(player, USER_A, 0), 'rmUser');
+
+		mocks.allowed.mockResolvedValue(false);
+		await click(USER_A, removeId);
+		expect(mocks.confirm).not.toHaveBeenCalled();
+		expect(player.queue.tracks).toHaveLength(35);
+
+		mocks.allowed.mockResolvedValue(true);
+		mocks.confirm.mockResolvedValueOnce({ confirmed: true, finish: vi.fn() });
+		await click(USER_A, removeId);
+		expect(mocks.confirm.mock.calls[0]![1].body).toContain('2곡');
+		expect(player.queue.tracks).toHaveLength(33);
+	});
+
 	it('clamps a page past the end after the queue shrank', async () => {
 		const stale = queueViewId.encode('page', { ownerId: USER_A, page: 9 });
 		const interaction = await click(USER_A, stale);

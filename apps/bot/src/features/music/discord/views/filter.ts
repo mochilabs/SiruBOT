@@ -1,9 +1,8 @@
 import { filterId, spatialId } from '../customIds.ts';
 import { addSeparator, createContainer, emoji, type AppEmojiFallbackKey } from '@sirubot/utils';
 import {
-	BOT_FILTER_TOGGLES,
-	BUILTIN_EQ_PRESETS,
 	FILTER_TOGGLES,
+	BUILTIN_EQ_PRESETS,
 	isFilterStateEmpty,
 	isFlatEq,
 	SPATIAL_SOUNDS,
@@ -16,7 +15,6 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, 
 const TOGGLE_EMOJI: Record<FilterToggle, AppEmojiFallbackKey> = {
 	nightcore: 'flash',
 	vaporwave: 'wave',
-	'8d': 'headphone',
 	karaoke: 'mic'
 };
 
@@ -67,9 +65,9 @@ export function filterView({ state, presetOwner }: { state: PlayerFilterState; p
 		.setCustomId(filterId.encode('select'))
 		.setPlaceholder('효과를 골라요')
 		.setMinValues(0)
-		.setMaxValues(BOT_FILTER_TOGGLES.length)
+		.setMaxValues(FILTER_TOGGLES.length)
 		.addOptions(
-			BOT_FILTER_TOGGLES.map((toggle) => ({
+			FILTER_TOGGLES.map((toggle) => ({
 				label: toggle.label,
 				value: toggle.name,
 				emoji: filterToggleEmoji(toggle.name),

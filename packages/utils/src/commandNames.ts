@@ -14,6 +14,7 @@ export const COMMAND_NAMES = {
 	lyrics: '가사',
 	queue: '대기열',
 	playlist: '플레이리스트',
+	chart: '차트',
 	say: '말하기',
 	tts: 'tts',
 	profile: '프로필',

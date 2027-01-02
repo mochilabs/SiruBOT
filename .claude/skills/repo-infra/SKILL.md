@@ -15,7 +15,7 @@ description: Conventions for packages/prisma schema and migrations, packages/uti
 ## Monorepo
 - Workspace deps use `"*"`, never `"workspace:*"` (corepack Yarn v4).
 - Turbo: `build` dependsOn `^typecheck ^generate ^build`; `typecheck` on `^build ^generate`; `test` needs `^generate ^build`. Common build base: `scripts/tsup.config.ts` (ESM).
-- Lint matrix: prettier (tabs, single quotes, printWidth 150, trailingComma none) for bot/data-api/shardmanager/storage/notifier/packages; **dashboard = eslint --max-warnings=0**; prisma = prettier `--check` of `prisma.config.ts` only.
+- Lint matrix: prettier (tabs, single quotes, printWidth 150, trailingComma none) for bot/data-api/shardmanager/storage/notifier/crawler/packages; **dashboard = eslint --max-warnings=0**; prisma = prettier `--check` of `prisma.config.ts` only.
 - pre-push hook: lint:fix + typecheck.
 
 ## ShardManager (`apps/shardmanager`)
@@ -23,7 +23,7 @@ description: Conventions for packages/prisma schema and migrations, packages/uti
 
 ## CI/CD (`.github/workflows/`)
 - `lint.yml`: job `lint` (`yarn install --immutable` → lint → typecheck → build → test) and job `schema-drift` (applies all migrations to an empty PostgreSQL and fails when the result differs from `schema.prisma`). Runs on PRs and `main` pushes; `docker-beta.yml` and `docker-publish.yml` call it and build images only when it passes. A branch pushed without a PR gets no CI.
-- `docker-beta.yml` / `docker-publish.yml` / `docker-branch.yml` (PR test images via the `docker-build` label): image matrix covers all six apps — review fully on Dockerfile, secret injection, or tag-rule changes. Never commit plaintext secrets.
+- `docker-beta.yml` / `docker-publish.yml` / `docker-branch.yml` (PR test images via the `docker-build` label): image matrix covers all seven apps — review fully on Dockerfile, secret injection, or tag-rule changes. Never commit plaintext secrets.
 
 ## Sentry / Logging
 - Real init lives in `packages/utils/src/sentry.ts`; `apps/bot/src/core/sentry.ts` is a re-export shell + shard-tag helper. `apps/bot/src/core/environment.ts` loads `.env` and registers the process-level handlers; bot env values are parsed only in `apps/bot/src/lib/config.ts` (`getConfig()`).

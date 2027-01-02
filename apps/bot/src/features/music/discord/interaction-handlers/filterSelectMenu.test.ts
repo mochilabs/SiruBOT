@@ -9,7 +9,7 @@ const STATE = { toggles: [], eq: new Array(10).fill(0), eqPreset: null };
 const filters = {
 	applyBuiltinEqPreset: vi.fn(async () => STATE),
 	applyUserEqPreset: vi.fn(async () => STATE),
-	setMenuToggles: vi.fn(async () => STATE),
+	setToggles: vi.fn(async () => STATE),
 	listUserEqPresets: vi.fn(async () => [])
 };
 

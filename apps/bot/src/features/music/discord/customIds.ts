@@ -97,6 +97,7 @@ export const settingsId = defineCustomId({
 		toggleController: {},
 		toggleRelated: {},
 		togglePanelLyrics: {},
+		toggleFairQueue: {},
 		toggleRepeat: {},
 		toggleJtc: {},
 		selectSponsorblock: {},
@@ -146,6 +147,7 @@ export const libraryId = defineCustomId({
 	actions: {
 		prev: { sessionId: field.token({ maxLength: 36 }) },
 		next: { sessionId: field.token({ maxLength: 36 }) },
+		page: { sessionId: field.token({ maxLength: 36 }) },
 		create: { sessionId: field.token({ maxLength: 36 }) },
 		add: { sessionId: field.token({ maxLength: 36 }) },
 		import: { sessionId: field.token({ maxLength: 36 }) },
@@ -173,7 +175,13 @@ export const playlistAddId = defineCustomId({
 export const addedTrackId = defineCustomId({
 	namespace: 'added-track',
 	version: 1,
-	actions: { change: {}, favorite: {}, cancel: {}, pick: {}, platform: {} }
+	actions: { change: {}, next: {}, favorite: {}, cancel: {}, pick: {}, platform: {} }
+});
+
+export const chartId = defineCustomId({
+	namespace: 'chart',
+	version: 1,
+	actions: { pick: {}, play: { count: field.uint({ maxDigits: 3 }) } }
 });
 
 export const voteSkipId = defineCustomId({

@@ -201,6 +201,12 @@ export function GuildEditForm({
           onChange={(checked) => setDraft((prev) => ({ ...prev, normalizationEnabled: checked }))}
         />
         <Switch
+          label="번갈아 재생"
+          size="sm"
+          checked={current.fairQueueEnabled}
+          onChange={(checked) => setDraft((prev) => ({ ...prev, fairQueueEnabled: checked }))}
+        />
+        <Switch
           label="임시 음성방(JTC)"
           size="sm"
           checked={current.jtcEnabled}

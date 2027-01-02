@@ -15,6 +15,8 @@ export const queueViewId = defineCustomId({
 		recommend: owned(),
 		jump: pickedTrack(),
 		rm: pickedTrack(),
+		rmUser: pickedTrack(),
+		mine: owned(),
 		mv: pickedTrack(),
 		addForm: owned(),
 		moveForm: pickedTrack(),
@@ -25,7 +27,7 @@ export const queueViewId = defineCustomId({
 type QueueViewDecoded = NonNullable<ReturnType<typeof queueViewId.decode>>;
 type QueueViewOf<A extends QueueViewDecoded['action']> = Extract<QueueViewDecoded, { action: A }>;
 
-const BUTTON_ACTIONS = ['page', 'add', 'shuffle', 'clear', 'recommend', 'jump', 'rm'] as const;
+const BUTTON_ACTIONS = ['page', 'add', 'shuffle', 'clear', 'recommend', 'jump', 'rm', 'rmUser', 'mine'] as const;
 const SELECT_ACTIONS = ['sel', 'mv'] as const;
 const FORM_ACTIONS = ['addForm', 'moveForm'] as const;
 

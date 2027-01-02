@@ -15,7 +15,6 @@ type FilterManager = Player['filterManager'];
 const NEUTRAL_TIMESCALE = { speed: 1, pitch: 1, rate: 1 };
 const NIGHTCORE_TIMESCALE = { speed: 1.3, pitch: 1.3, rate: 1 };
 const VAPORWAVE_TIMESCALE = { speed: 0.8, pitch: 0.8, rate: 1 };
-const ROTATION_8D_HZ = 0.2;
 const KARAOKE_ON = { level: 1, monoLevel: 1, filterBand: 220, filterWidth: 100 };
 const KARAOKE_OFF = { level: 0, monoLevel: 0, filterBand: 0, filterWidth: 0 };
 
@@ -29,7 +28,8 @@ export function writeFilterState(filterManager: FilterManager, state: PlayerFilt
 	filterManager.data = {
 		...filterManager.data,
 		timescale: { ...timescale },
-		rotation: { rotationHz: toggles.has('8d') ? ROTATION_8D_HZ : 0 },
+		// Clears the removed 8D effect on players that still carry it.
+		rotation: { rotationHz: 0 },
 		karaoke: { ...(toggles.has('karaoke') ? KARAOKE_ON : KARAOKE_OFF) }
 	};
 	filterManager.filters.nightcore = toggles.has('nightcore');
@@ -53,7 +53,6 @@ export function readFilterState(filterManager: FilterManager): PlayerFilterState
 	const toggles: FilterToggle[] = [];
 	if (sameTimescale(data.timescale, NIGHTCORE_TIMESCALE)) toggles.push('nightcore');
 	if (sameTimescale(data.timescale, VAPORWAVE_TIMESCALE)) toggles.push('vaporwave');
-	if ((data.rotation?.rotationHz ?? 0) !== 0) toggles.push('8d');
 	if ((data.karaoke?.level ?? 0) !== 0) toggles.push('karaoke');
 	const bands = filterManager.equalizerBands ?? [];
 	return {

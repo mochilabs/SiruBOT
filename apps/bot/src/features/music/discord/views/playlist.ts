@@ -8,17 +8,19 @@ import {
 	TextInputStyle,
 	type ModalSubmitInteraction
 } from 'discord.js';
-import { createContainer, emoji } from '@sirubot/utils';
+import { addSeparator, createContainer, emoji, formatTime } from '@sirubot/utils';
+import { splitNames } from '@sirubot/utils/trackNames';
 import { PLAYLIST_IMPORT_LINK_MAX_LENGTH, playlistImportNotes, type PlaylistImportResult } from '@sirubot/utils/playlistImport';
 import { libraryId } from '../customIds.ts';
 import { FAVORITES_PLAYLIST_NAME, type PlaylistService } from '../../application/playlistService.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import { escapeText } from '../../../../lib/escapeText.ts';
-import { lineNumber, truncateText } from '../../../../lib/text.ts';
+import { fitName, fitWidth, lineNumber, truncateText } from '../../../../lib/text.ts';
+import { formatDayHourMinute } from '../../../../lib/uptime.ts';
 
 type Playlist = Awaited<ReturnType<PlaylistService['getUserPlaylists']>>[number];
 type Detail = Awaited<ReturnType<PlaylistService['getPlaylistTracks']>>;
-const LIST_PAGE_SIZE = 10;
+const LIST_PAGE_SIZE = 5;
 const TRACK_PAGE_SIZE = 5;
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 200;
@@ -30,13 +32,52 @@ export type LibraryState =
 	| { kind: 'remove'; playlistId: string; page: number; entryId: string }
 	| { kind: 'delete'; playlistId: string; page: number };
 
+/** 목록 한 줄에 보여줄 길이와 앞쪽 곡 이름이에요. */
+export interface PlaylistSummary {
+	durationMs: number;
+	firstTitles: string[];
+}
+
+export interface LibraryExtras {
+	feedback?: string;
+	/** 플레이리스트 ID마다 대표 그림 주소예요. */
+	covers?: ReadonlyMap<string, string>;
+	summaries?: ReadonlyMap<string, PlaylistSummary>;
+}
+
+type SavedTrack = Pick<Detail['tracks'][number]['track'], 'title' | 'artist' | 'source' | 'duration'>;
+
+/** 영상 제목에서 곡 이름과 가수만 꺼내요. */
+export function savedTrackNames({ title, artist, source, duration }: SavedTrack): { title: string; artist: string } {
+	const names = splitNames({ title, author: artist, sourceName: source, duration });
+	return { title: names.title, artist: names.artist ?? artist };
+}
+
+export const libraryListPage = (page: number, playlists: Playlist[]): Playlist[] =>
+	playlists.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
+
 export const libraryPageCount = (state: LibraryState, itemCount: number): number =>
 	Math.max(1, Math.ceil(itemCount / (state.kind === 'list' ? LIST_PAGE_SIZE : TRACK_PAGE_SIZE)));
 
 const label = (text: string, limit = 80) => escapeText(truncateText(text, limit));
+const TITLE_WIDTH = 52;
+const ARTIST_WIDTH = 36;
+
+/** 즐겨찾기의 설명은 누구나 같은 안내 문구라 보여주지 않아요. */
+const descriptionOf = (playlist: { name: string; description: string | null }) =>
+	playlist.name === FAVORITES_PLAYLIST_NAME ? null : playlist.description?.trim() || null;
+
+const sizeText = (count: number, durationMs = 0) => `${count}곡${durationMs >= 60_000 ? `, ${formatDayHourMinute(durationMs / 1000)}` : ''}`;
+const lengthText = (durationMs: number) => (durationMs > 0 ? formatTime(durationMs / 1000) : null);
 type ButtonAction = 'prev' | 'next' | 'create' | 'add' | 'import' | 'home' | 'delete' | 'cancel' | 'confirm' | 'play' | 'removePick';
 
-export function playlistLibraryView(id: string, state: LibraryState, playlists: Playlist[], detail: Detail | null, feedback = '') {
+export function playlistLibraryView(
+	id: string,
+	state: LibraryState,
+	playlists: Playlist[],
+	detail: Detail | null,
+	{ feedback = '', covers, summaries }: LibraryExtras = {}
+) {
 	const view = createContainer();
 	if (feedback) view.addTextDisplayComponents((text) => text.setContent(feedback.slice(0, 700)));
 
@@ -57,6 +98,16 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 				.addOptions(options)
 		);
 	const buttons = (...items: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(items);
+	/** 대표 그림이 있으면 글 오른쪽에 붙여요. */
+	const addWithCover = (playlist: { id: string; name: string }, content: string) => {
+		const cover = covers?.get(playlist.id);
+		if (!cover) return view.addTextDisplayComponents((text) => text.setContent(content));
+		return view.addSectionComponents((section) =>
+			section
+				.addTextDisplayComponents((text) => text.setContent(content))
+				.setThumbnailAccessory((thumbnail) => thumbnail.setURL(cover).setDescription(`${truncateText(playlist.name, 80)} 대표 그림`))
+		);
+	};
 	const addPager = (page: number, pages: number) => {
 		if (pages <= 1) return;
 		const arrow = (action: 'prev' | 'next', icon: string) =>
@@ -65,34 +116,60 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 				.setEmoji(icon)
 				.setStyle(ButtonStyle.Secondary);
 		view.addActionRowComponents(
-			buttons(arrow('prev', emoji('page_prev')).setDisabled(page === 0), arrow('next', emoji('page_next')).setDisabled(page + 1 >= pages))
+			buttons(
+				arrow('prev', emoji('page_prev')).setDisabled(page === 0),
+				new ButtonBuilder()
+					.setCustomId(libraryId.encode('page', { sessionId: id }))
+					.setLabel(`${page + 1}/${pages}`)
+					.setStyle(ButtonStyle.Secondary)
+					.setDisabled(true),
+				arrow('next', emoji('page_next')).setDisabled(page + 1 >= pages)
+			)
 		);
 	};
 
 	if (state.kind === 'list') {
 		const pages = libraryPageCount(state, playlists.length);
 		const page = Math.min(state.page, pages - 1);
-		const shown = playlists.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
-		const lines = shown.length
-			? [
-					`플레이리스트 ${playlists.length}개${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
-					...shown.map((item) => `**${label(item.name)}**, ${item._count.tracks}곡`)
+		const shown = libraryListPage(page, playlists);
+		view.addTextDisplayComponents((text) =>
+			text.setContent(
+				`### ${emoji('folder')} 내 음악 보관함\n${shown.length ? `-# 플레이리스트 ${playlists.length}개` : '아직 플레이리스트가 없어요. 새로 만들어 보세요.'}`
+			)
+		);
+		addSeparator(view);
+		for (const item of shown) {
+			const summary = summaries?.get(item.id);
+			const about = descriptionOf(item) ?? summary?.firstTitles.join(', ');
+			addWithCover(
+				item,
+				[
+					`**${label(item.name)}**`,
+					`-# ${item._count.tracks ? sizeText(item._count.tracks, summary?.durationMs) : '아직 곡이 없어요'}`,
+					about ? `-# ${label(about, 70)}` : null
 				]
-			: ['아직 플레이리스트가 없어요. 새로 만들어 보세요.'];
-		view.addTextDisplayComponents((text) => text.setContent([`### ${emoji('folder')} 내 음악 보관함`, ...lines].join('\n')));
+					.filter(Boolean)
+					.join('\n')
+			);
+		}
 		if (shown.length) {
+			addSeparator(view);
 			view.addActionRowComponents(
 				select(
 					'open',
 					'플레이리스트를 골라요',
-					shown.map((item) => ({ label: truncateText(`${item.name} (${item._count.tracks}곡)`, 100), value: item.id }))
+					shown.map((item) => ({
+						label: truncateText(item.name, 100),
+						description: sizeText(item._count.tracks, summaries?.get(item.id)?.durationMs),
+						value: item.id
+					}))
 				)
 			);
 		}
+		addPager(page, pages);
 		view.addActionRowComponents(
 			buttons(button('create', '새 플레이리스트').setEmoji(emoji('folder')), button('import', '링크로 가져오기').setEmoji(emoji('link')))
 		);
-		addPager(page, pages);
 		return view;
 	}
 
@@ -123,43 +200,60 @@ export function playlistLibraryView(id: string, state: LibraryState, playlists: 
 	const start = page * TRACK_PAGE_SIZE;
 	const shown = tracks.slice(start, start + TRACK_PAGE_SIZE);
 	const removing = state.kind === 'removePick';
-	const lines = [
-		removing ? `### ${emoji('trash')} ${label(playlist.name)}에서 뺄 곡을 골라요` : `### ${emoji('music_note')} ${label(playlist.name)}`,
-		playlist.description ? label(playlist.description, 160) : null,
-		`${tracks.length}곡${pages > 1 ? `, ${page + 1}/${pages}쪽` : ''}`,
-		...shown.map((entry, index) => `${lineNumber(start + index + 1)} ${label(entry.track.title)}, ${label(entry.track.artist, 60)}`),
-		shown.length ? null : '아직 곡이 없어요. 아래 곡 추가 버튼으로 채워 보세요.'
-	];
-	view.addTextDisplayComponents((text) => text.setContent(lines.filter(Boolean).join('\n')));
-	if (shown.length) {
+	const totalMs = tracks.reduce((sum, { track }) => sum + Math.max(0, track.duration || 0), 0);
+	const description = descriptionOf(playlist);
+	addWithCover(
+		playlist,
+		[
+			removing ? `### ${emoji('trash')} ${label(playlist.name)}에서 뺄 곡을 골라요` : `### ${label(playlist.name)}`,
+			`-# ${tracks.length ? sizeText(tracks.length, totalMs) : '아직 곡이 없어요'}`,
+			description ? label(description, 160) : null
+		]
+			.filter(Boolean)
+			.join('\n')
+	);
+	addSeparator(view);
+	const named = shown.map((entry) => ({ id: entry.id, ...savedTrackNames(entry.track), length: lengthText(entry.track.duration) }));
+	view.addTextDisplayComponents((text) =>
+		text.setContent(
+			named
+				.map(
+					({ title, artist, length }, index) =>
+						`${lineNumber(start + index + 1)} **${escapeText(fitWidth(title, TITLE_WIDTH))}**\n-# ${[escapeText(fitName(artist, ARTIST_WIDTH)), length].filter(Boolean).join(', ')}`
+				)
+				.join('\n') || '곡 추가 버튼으로 첫 곡을 담아 보세요.'
+		)
+	);
+	if (named.length) {
 		view.addActionRowComponents(
 			select(
 				removing ? 'remove' : 'playTrack',
-				removing ? '뺄 곡을 골라요' : '곡을 고르면 재생해요',
-				shown.map((entry) => ({
-					label: truncateText(entry.track.title, 100),
-					description: truncateText(entry.track.artist, 100) || '아티스트 정보 없음',
-					value: entry.id
+				removing ? '뺄 곡을 골라요' : '한 곡만 골라서 재생해요',
+				named.map(({ id: value, title, artist, length }) => ({
+					label: truncateText(title, 100),
+					description: truncateText([artist, length].filter(Boolean).join(', '), 100) || '가수 정보 없음',
+					value
 				}))
 			)
 		);
 	}
 	if (removing) {
-		view.addActionRowComponents(buttons(button('cancel', '돌아가기')));
 		addPager(page, pages);
+		view.addActionRowComponents(buttons(button('cancel', '돌아가기')));
 		return view;
 	}
-	const actions = [
-		button('play', '대기열에 추가', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
-		button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
-		button('import', '링크로 가져오기').setEmoji(emoji('link')),
-		button('home', '보관함으로')
-	];
-	view.addActionRowComponents(buttons(...actions));
-	const cleanup = [button('removePick', '곡 빼기').setEmoji(emoji('trash')).setDisabled(!tracks.length)];
-	if (playlist.name !== FAVORITES_PLAYLIST_NAME) cleanup.push(button('delete', '목록 지우기', ButtonStyle.Danger));
-	view.addActionRowComponents(buttons(...cleanup));
 	addPager(page, pages);
+	addSeparator(view);
+	view.addActionRowComponents(
+		buttons(
+			button('play', '전체 재생', ButtonStyle.Primary).setEmoji(emoji('play')).setDisabled(!tracks.length),
+			button('add', '곡 추가').setEmoji(emoji('inbox_tray')),
+			button('import', '링크로 가져오기').setEmoji(emoji('link'))
+		)
+	);
+	const manage = [button('home', '보관함으로'), button('removePick', '곡 빼기').setDisabled(!tracks.length)];
+	if (playlist.name !== FAVORITES_PLAYLIST_NAME) manage.push(button('delete', '목록 지우기', ButtonStyle.Danger));
+	view.addActionRowComponents(buttons(...manage));
 	return view;
 }
 

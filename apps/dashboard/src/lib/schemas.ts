@@ -103,6 +103,7 @@ export const guildSettingsFieldsSchema = z.object({
 		.max(CROSSFADE_MS_RANGE.max, "크로스페이드 시간은 15초 이하여야 해요.")
 		.optional(),
 	normalizationEnabled: z.boolean().optional(),
+	fairQueueEnabled: z.boolean().optional(),
 	// Omit .default(): zod fills it for absent keys and a partial PUT would overwrite the stored value.
 	ttsAnnounceMode: z.enum(TTS_ANNOUNCE_MODES).optional(),
 	// Channel-scoped features: server default + channels explicitly turned on / off.

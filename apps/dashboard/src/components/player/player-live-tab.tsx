@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Radio } from "lucide-react";
 
@@ -10,7 +10,6 @@ import { PanelError, PanelHeader } from "@/components/servers/settings-shared";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { toError } from "@/lib/api-error";
-import { useMiniPlayerStore } from "@/store/use-mini-player-store";
 
 import { FilterPanel } from "./filter-panel";
 import { QueueList } from "./live-queue-list";
@@ -83,8 +82,6 @@ export default function PlayerLiveTab({
 function LivePlayerSession({ guildId, compact, leading, visible }: { guildId: string; compact: boolean; leading?: ReactNode; visible: boolean }) {
   const { data, player, receivedAt, mode, connected, unavailable, showStaleNotice, streamHasData, error, isLoading, mutate } =
     useLivePlayer(guildId, visible);
-  const setMiniGuild = useMiniPlayerStore((state) => state.setGuildId);
-  useEffect(() => setMiniGuild(guildId), [guildId, setMiniGuild]);
 
   if (error && (mode === "polling" || !streamHasData)) {
     const apiError = toError(error, "라이브 상태를 불러오지 못했어요.");

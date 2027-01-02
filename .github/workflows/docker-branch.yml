@@ -24,6 +24,7 @@ on:
           - data-api
           - storage
           - notifier
+          - crawler
 
 env:
   REGISTRY: ghcr.io
@@ -44,7 +45,7 @@ jobs:
     environment: beta
     strategy:
       matrix:
-        app: [bot, dashboard, shardmanager, data-api, storage, notifier]
+        app: [bot, dashboard, shardmanager, data-api, storage, notifier, crawler]
       fail-fast: false
 
     permissions:

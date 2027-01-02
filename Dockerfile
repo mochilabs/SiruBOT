@@ -29,6 +29,7 @@ COPY apps/shardmanager/package.json ./apps/shardmanager/
 COPY apps/data-api/package.json ./apps/data-api/
 COPY apps/storage/package.json ./apps/storage/
 COPY apps/notifier/package.json ./apps/notifier/
+COPY apps/crawler/package.json ./apps/crawler/
 COPY packages/app-kit/package.json ./packages/app-kit/
 COPY packages/cards/package.json ./packages/cards/
 COPY packages/isrc/package.json ./packages/isrc/
@@ -137,6 +138,14 @@ RUN --mount=type=cache,target=/app/.turbo \
 
 # devDependencies 제거 — 프로덕션 node_modules를 작게 유지
 RUN yarn workspaces focus @sirubot/notifier --production
+
+# Build crawler
+FROM builder AS builder-crawler
+RUN --mount=type=cache,target=/app/.turbo \
+    yarn turbo run build --filter=@sirubot/crawler...
+
+# devDependencies 제거 — 프로덕션 node_modules를 작게 유지
+RUN yarn workspaces focus @sirubot/crawler --production
 
 # ====================
 # Bot Production
@@ -425,5 +434,52 @@ EXPOSE 3004
 # start-period는 15s면 충분해요 (DB·Redis는 optional이라 연결 없어도 /health는 살아요).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 	CMD ["node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+CMD ["node", "--enable-source-maps", "dist/index.js"]
+
+# ====================
+# Crawler Production
+# ====================
+FROM node:22-slim AS crawler
+WORKDIR /app
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    openssl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add non-root user
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs sirubot
+
+ARG GIT_HASH=unknown
+ARG GIT_BRANCH=unknown
+ARG VERSION=unknown
+ARG SENTRY_RELEASE=unknown
+ARG SENTRY_ENVIRONMENT=production
+ENV NODE_ENV=production
+ENV GIT_HASH=$GIT_HASH
+ENV GIT_BRANCH=$GIT_BRANCH
+ENV VERSION=$VERSION
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
+
+# Copy built application
+COPY --from=builder-crawler --chown=sirubot:nodejs /app/apps/crawler/dist ./dist
+COPY --from=builder-crawler --chown=sirubot:nodejs /app/apps/crawler/package.json ./package.json
+
+# Copy workspace packages (@sirubot/utils 의존성)
+COPY --from=builder-crawler --chown=sirubot:nodejs /app/packages ./packages
+
+# Copy only production node_modules
+COPY --from=builder-crawler --chown=sirubot:nodejs /app/node_modules ./node_modules
+
+USER sirubot
+EXPOSE 3005
+
+# 헬스체크는 인증 면제 라우트 GET /health
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+	CMD ["node", "-e", "fetch('http://127.0.0.1:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 CMD ["node", "--enable-source-maps", "dist/index.js"]

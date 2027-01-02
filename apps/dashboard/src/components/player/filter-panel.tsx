@@ -10,6 +10,8 @@ import {
   isFlatEq,
   normalizeEq,
   normalizeToggles,
+  SPATIAL_SOUNDS,
+  type SpatialAudioState,
 } from "@sirubot/utils/audioFilters";
 import type { PlayerWebControlAction } from "@sirubot/utils/playerWeb";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
@@ -29,6 +31,7 @@ import {
   sendPlayerCommand,
   VOICE_CONTEXT_REFRESH_MS,
 } from "./player-command";
+import { SpatialAudioSection } from "./spatial-audio-section";
 import { useVoiceContext } from "./voice-context";
 
 // Several band edits (or a held arrow key) collapse into one request; the command route is rate-limited.
@@ -236,6 +239,21 @@ export function FilterPanel({
     toggleSendTimerRef.current = setTimeout(flushToggles, TOGGLE_SEND_DEBOUNCE_MS);
   };
 
+  // Shares the toggle chain so a reset sent right after this change still lands last.
+  const handleSpatialChange = (change: Partial<SpatialAudioState>): Promise<boolean> => {
+    const task = async () => {
+      const result = await sendPlayerCommand(guildId, "filter-spatial", { spatial: change });
+      if (!result.ok) {
+        toast.error(result.message ?? "공간 음향을 바꾸지 못했어요.");
+        void refreshVoiceContext();
+      }
+      return result.ok;
+    };
+    const sent = toggleChainRef.current.then(task, task);
+    toggleChainRef.current = sent;
+    return sent;
+  };
+
   const discardDraftEq = () => {
     // A toggle still inside its debounce window was a real edit made before this command:
     // send it first (chained, so it lands before the preset/reset) instead of dropping it.
@@ -281,6 +299,7 @@ export function FilterPanel({
       toggles: serverToggles,
       eq: serverEq,
       eqPreset: serverFilters.eqPreset,
+      spatial: serverFilters.spatial,
     });
 
   const filterSummary = summarizeFilters({
@@ -288,6 +307,7 @@ export function FilterPanel({
     presetName: serverFilters.eqPreset?.name ?? null,
     eqAdjusted: !isFlatEq(displayedEq),
     modified: isModified,
+    spatial: serverFilters.spatial,
   });
 
   const eqLabel = `${isFlatEq(displayedEq) ? "평탄" : (serverFilters.eqPreset?.name ?? "직접 조정")}${isModified ? " (수정됨)" : ""}`;
@@ -343,7 +363,7 @@ export function FilterPanel({
               {CONTROL_BLOCKED_HINT}
             </p>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="음향 효과">
             {FILTER_TOGGLES.map((toggle) => {
               const active = displayedToggles.includes(toggle.name);
               return (
@@ -362,6 +382,8 @@ export function FilterPanel({
               );
             })}
           </div>
+
+          <SpatialAudioSection spatial={serverFilters.spatial} disabled={controlsDisabled || commandPending} onChange={handleSpatialChange} />
 
           <div className="flex flex-col gap-3 border-t border-border-subtle pt-5">
             <div className="flex items-baseline justify-between gap-3">
@@ -407,13 +429,16 @@ function summarizeFilters({
   presetName,
   eqAdjusted,
   modified,
+  spatial,
 }: {
   toggles: readonly FilterToggle[];
   presetName: string | null;
   eqAdjusted: boolean;
   modified: boolean;
+  spatial: SpatialAudioState | undefined;
 }): string[] {
   const parts: string[] = FILTER_TOGGLES.filter((t) => toggles.includes(t.name)).map((t) => t.label);
+  if (spatial?.enabled) parts.push(`공간 음향 ${SPATIAL_SOUNDS.find(({ id }) => id === spatial.sound)?.label ?? ""}`.trim());
   if (presetName) parts.push(modified ? `EQ ${presetName} (수정됨)` : `EQ ${presetName}`);
   else if (eqAdjusted) parts.push("EQ 직접 조정");
   return parts;

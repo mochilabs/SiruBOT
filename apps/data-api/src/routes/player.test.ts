@@ -122,3 +122,39 @@ describe('player SSE stream lifecycle', () => {
 		expect(raw.end).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('GET /v1/charts/:id', () => {
+	it('crawler의 차트를 그대로 주고, 못 받으면 502로 이유를 알려요', async () => {
+		type Handler = (
+			request: { params: unknown },
+			reply: { code: (status: number) => unknown; send: (body: unknown) => unknown }
+		) => Promise<unknown>;
+		const handlers = new Map<string, Handler>();
+		const ignore = vi.fn();
+		registerPlayerRoutes(
+			{ addHook: ignore, post: ignore, delete: ignore, get: (path: string, fn: Handler) => handlers.set(path, fn) } as never,
+			{}
+		);
+		const call = async (id: string) => {
+			const reply = {
+				status: 200,
+				body: undefined as unknown,
+				code: (status: number) => ((reply.status = status), reply),
+				send: (body: unknown) => ((reply.body = body), reply)
+			};
+			await handlers.get('/v1/charts/:id')!({ params: { id } }, reply);
+			return reply;
+		};
+		const chart = { id: 'melon', fetchedAt: 1, entries: [{ rank: 1, title: '노래', artist: '가수' }] };
+		const fetchMock = vi.fn(async () => Response.json(chart));
+		vi.stubGlobal('fetch', fetchMock);
+		try {
+			expect(await call('melon')).toMatchObject({ status: 200, body: chart });
+			expect((await call('nope')).status).toBe(400);
+			fetchMock.mockRejectedValueOnce(new Error('down'));
+			expect(await call('melon')).toMatchObject({ status: 502, body: { error: 'chart_unavailable' } });
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});

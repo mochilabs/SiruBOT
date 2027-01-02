@@ -1,10 +1,11 @@
-import { enqueueOperation } from '@sirubot/utils';
 import type { Track, UnresolvedTrack } from 'lavalink-client';
 import { AppError } from '../../../lib/appError.ts';
 import type { CustomPlayer } from '../lavalink/player/customPlayer.ts';
 import { getTrackUid } from '../lavalink/queue/queueWrapper.ts';
+import { requesterIdOf } from '../lavalink/requester.ts';
 import { MUSIC_ACCESS_MESSAGES, type MusicAccess } from './access.ts';
 import type { Actor } from './actor.ts';
+import { createQueueLock, type QueueLock } from './queueLock.ts';
 
 type QueueTrack = Track | UnresolvedTrack;
 
@@ -15,6 +16,8 @@ export interface QueueControlDeps {
 	removeStaleRelatedTracks(player: CustomPlayer): Promise<unknown>;
 	preloadUpcoming(player: CustomPlayer): Promise<unknown>;
 	publishState(player: CustomPlayer, source: string): void;
+	lock?: QueueLock;
+	consumedHeadCount?(player: CustomPlayer): number;
 }
 
 export interface QueueMutationOptions {
@@ -51,6 +54,8 @@ export interface QueueControlService {
 	undoShuffle(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
 	canUndoShuffle(guildId: string): boolean;
 	clear(actor: Actor, options?: QueueMutationOptions): Promise<{ count: number }>;
+	/** 자기 곡은 DJ가 아니어도 뺄 수 있어요. */
+	removeByRequester(actor: Actor, requesterId: string, options?: QueueMutationOptions): Promise<{ count: number }>;
 	remove(actor: Actor, index: number, options?: QueueTrackOptions): Promise<{ track: QueueTrack; position: number }>;
 	move(actor: Actor, from: number, to: number, options?: QueueMoveOptions): Promise<{ track: QueueTrack; from: number; to: number }>;
 	/** 자기가 넣은 곡은 DJ가 아니어도 빼거나 바꿀 수 있어요. */
@@ -60,7 +65,7 @@ export interface QueueControlService {
 }
 
 export function createQueueControl(deps: QueueControlDeps): QueueControlService {
-	const guildChains = new Map<string, Promise<void>>();
+	const lock = deps.lock ?? createQueueLock();
 	const lastShuffleOrder = new Map<string, QueueTrack[]>();
 
 	function requirePlayer(guildId: string): CustomPlayer {
@@ -75,7 +80,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 	}
 
 	function editOwnTrack(actor: Actor, uid: string, edit: (player: CustomPlayer, rawIndex: number | 'playing') => Promise<void>) {
-		return enqueueOperation(guildChains, actor.guildId, async (): Promise<OwnTrackOutcome> => {
+		return lock(actor.guildId, async (): Promise<OwnTrackOutcome> => {
 			await deps.access.authorize(actor, { dj: false });
 			const player = deps.getPlayer(actor.guildId);
 			if (!player) return 'gone';
@@ -104,7 +109,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 
 		async shuffle(actor, options) {
 			await deps.access.authorize(actor);
-			return enqueueOperation(guildChains, actor.guildId, async () => {
+			return lock(actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
 				if (userTracks.length === 0) {
@@ -127,7 +132,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 
 		async undoShuffle(actor, options) {
 			await deps.access.authorize(actor);
-			return enqueueOperation(guildChains, actor.guildId, async () => {
+			return lock(actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const saved = lastShuffleOrder.get(actor.guildId);
 				if (!saved || saved.length === 0) {
@@ -159,7 +164,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 
 		async clear(actor, options) {
 			await deps.access.authorize(actor);
-			return enqueueOperation(guildChains, actor.guildId, async () => {
+			return lock(actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
 				if (userTracks.length === 0) {
@@ -175,9 +180,26 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 			});
 		},
 
+		async removeByRequester(actor, requesterId, options) {
+			await deps.access.authorize(actor, requesterId === actor.userId ? { dj: false } : {});
+			return lock(actor.guildId, async () => {
+				const player = requirePlayer(actor.guildId);
+				const theirs = deps.getUserQueuedTracks(player).filter((track) => requesterIdOf(track as Track) === requesterId);
+				if (theirs.length === 0) {
+					throw new AppError('not_found', '대기열에 뺄 곡이 없어요.', { ephemeral: true });
+				}
+				for (const track of theirs) {
+					const rawIndex = player.queue.tracks.indexOf(track);
+					if (rawIndex >= 0) await player.queue.splice(rawIndex, 1);
+				}
+				finishMutation(player, options?.source);
+				return { count: theirs.length };
+			});
+		},
+
 		async remove(actor, requestedIndex, options) {
 			await deps.access.authorize(actor);
-			return enqueueOperation(guildChains, actor.guildId, async () => {
+			return lock(actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
 				const index = resolveIndex(userTracks, requestedIndex, options?.uid);
@@ -198,7 +220,7 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 
 		async move(actor, requestedFrom, requestedTo, options) {
 			await deps.access.authorize(actor);
-			return enqueueOperation(guildChains, actor.guildId, async () => {
+			return lock(actor.guildId, async () => {
 				const player = requirePlayer(actor.guildId);
 				const userTracks = deps.getUserQueuedTracks(player);
 				const from = resolveIndex(userTracks, requestedFrom, options?.uid);
@@ -210,8 +232,12 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 					throw new AppError('invalid_input', '같은 위치로는 이동할 수 없어요.', { ephemeral: true });
 				}
 				if (from < to !== requestedFrom < requestedTo) throw queueChanged();
+				if (to === 0) await deps.access.authorize(actor, { playNext: true });
+				const headIsUserTrack = userTracks[0] === player.queue.tracks[0];
+				const target = Math.max(to, headIsUserTrack ? (deps.consumedHeadCount?.(player) ?? 0) : 0);
 				const fromTrack = userTracks[from];
-				const toTrack = userTracks[to];
+				if (from === target && fromTrack) return { track: fromTrack, from: from + 1, to: target + 1 };
+				const toTrack = userTracks[target];
 				const fromRawIndex = fromTrack ? player.queue.tracks.indexOf(fromTrack) : -1;
 				if (!fromTrack || fromRawIndex < 0) {
 					throw new AppError('not_found', '그 곡은 이제 대기열에 없어요. 목록을 확인하고 다시 시도해 주세요.', { ephemeral: true });
@@ -219,10 +245,10 @@ export function createQueueControl(deps: QueueControlDeps): QueueControlService 
 				const removed = await player.queue.splice(fromRawIndex, 1);
 				const track = (Array.isArray(removed) ? removed[0] : removed) ?? fromTrack;
 				const toRawIndex = toTrack ? player.queue.tracks.indexOf(toTrack) : -1;
-				const targetIndex = toRawIndex >= 0 ? (from < to ? toRawIndex + 1 : toRawIndex) : player.queue.tracks.length;
+				const targetIndex = toRawIndex >= 0 ? (from < target ? toRawIndex + 1 : toRawIndex) : player.queue.tracks.length;
 				await player.queue.splice(targetIndex, 0, track);
 				finishMutation(player, options?.source);
-				return { track, from: from + 1, to: to + 1 };
+				return { track, from: from + 1, to: target + 1 };
 			});
 		}
 	};

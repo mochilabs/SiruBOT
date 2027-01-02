@@ -8,6 +8,7 @@ import {
 	type PlayerWebFilterPresetListRequest,
 	type PlayerWebFilterPresetSaveRequest,
 	type PlayerWebKind,
+	type PlayerWebPlayChartRequest,
 	type PlayerWebPlayOutcome,
 	type PlayerWebPlayPlaylistRequest,
 	type PlayerWebPlayRequest,
@@ -21,6 +22,7 @@ export type PlayerWebAnyRequest =
 	| PlayerWebSearchRequest
 	| PlayerWebPlayRequest
 	| PlayerWebPlayPlaylistRequest
+	| PlayerWebPlayChartRequest
 	| PlayerWebControlRequest
 	| PlayerWebVoiceContextRequest
 	| PlayerWebFilterPresetListRequest
@@ -33,6 +35,7 @@ const KIND_TIMEOUT_MS: Record<PlayerWebKind, number> = {
 	search: 10_000,
 	play: 12_000,
 	'play-playlist': 20_000,
+	'play-chart': 20_000,
 	control: 6_000,
 	'voice-context': 4_000,
 	'filter-preset-list': 4_000,

@@ -191,6 +191,15 @@ export class PlaylistService {
 		});
 	}
 
+	/** 보관함 한 쪽에 보여줄 곡 정보예요. 담은 순서대로 줘요. */
+	public async getPlaylistPreviews(playlistIds: string[]) {
+		return await this.deps.db.playlistTrack.findMany({
+			where: { playlistId: { in: playlistIds } },
+			select: { playlistId: true, track: { select: { title: true, artist: true, source: true, duration: true, thumbnail: true } } },
+			orderBy: { position: 'asc' }
+		});
+	}
+
 	public async getPlaylistById(userId: string, playlistId: string) {
 		return await this.deps.db.playlist.findFirst({
 			where: { id: playlistId, userId }

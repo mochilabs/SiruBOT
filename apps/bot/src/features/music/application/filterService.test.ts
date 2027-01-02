@@ -102,7 +102,7 @@ describe('filter service', () => {
 
 	it('resets effects and equalizer together', async () => {
 		const { service } = harness();
-		await service.toggle(actor, '8d');
+		await service.toggle(actor, 'nightcore');
 		await service.applyBuiltinEqPreset(actor, 'vocal');
 		expect(await service.reset(actor)).toEqual(emptyFilterState());
 	});
@@ -128,13 +128,13 @@ describe('filter service', () => {
 			}
 		});
 
-		const first = service.setToggles(actor, ['8d']);
+		const first = service.setToggles(actor, ['nightcore']);
 		const second = service.toggle(actor, 'karaoke');
 		releaseFirst();
 		await Promise.all([first, second]);
 
-		expect(sent).toEqual([['8d'], ['8d', 'karaoke']]);
-		expect(player?.filterState.toggles).toEqual(['8d', 'karaoke']);
+		expect(sent).toEqual([['nightcore'], ['nightcore', 'karaoke']]);
+		expect(player?.filterState.toggles).toEqual(['nightcore', 'karaoke']);
 	});
 
 	it('requires access and a player', async () => {

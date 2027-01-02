@@ -47,6 +47,7 @@ declare module '@sapphire/pieces' {
 		sponsorBlockService: SponsorBlockService;
 		voiceServerHistory: VoiceServerHistory;
 		playlistPlayback: PlaylistPlayback;
+		chartTracks: import('../features/music/index.ts').ChartTracks;
 		voteSkip: VoteSkipService;
 		ttsService: import('../features/tts/index.ts').TtsService;
 		ttsUserSettings: import('../features/tts/index.ts').TtsUserSettingsService;
@@ -89,6 +90,7 @@ declare module '@sapphire/pieces' {
 		ticketService: import('../features/tickets/index.ts').TicketService;
 		rolePanelService: import('../features/role-panels/index.ts').RolePanelService;
 		dataApi: import('../services/dataApiClient.ts').DataApiClient;
+		crawler: import('../services/crawlerClient.ts').CrawlerClient;
 		webhookRelay: import('../services/webhookRelay.ts').WebhookRelay;
 		botProfileService: import('../features/bot-profile/index.ts').BotProfileService;
 		memberGreetingService: import('../features/greeting/index.ts').MemberGreetingService;
