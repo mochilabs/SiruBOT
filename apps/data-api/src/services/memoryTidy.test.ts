@@ -60,7 +60,7 @@ describe('findCandidates', () => {
 	const EMPTY = '# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments';
 
 	function makeDb(ids: string[]) {
-		const queryRaw = vi.fn(async () => ids.map((userId) => ({ userId })));
+		const queryRaw = vi.fn(async (_strings: TemplateStringsArray, ..._values: unknown[]) => ids.map((userId) => ({ userId })));
 		const findMany = vi.fn(async (args: { where: { userId: { in: string[] } } }) =>
 			args.where.userId.in.map((userId) => ({ ...row, userId, longTerm: userId === 'u2' ? EMPTY : FILE }))
 		);

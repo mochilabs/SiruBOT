@@ -14,9 +14,9 @@ function makeDb(overrides: { lifecycle?: { guildId: string }[] } = {}) {
 		channelChatHistory: { deleteMany: deleteMany() },
 		ttsUserSetting: { deleteMany: deleteMany() },
 		ttsPronunciation: { deleteMany: deleteMany() },
-		scheduledJob: { findMany: vi.fn(async () => []), deleteMany: deleteMany() },
+		scheduledJob: { findMany: vi.fn(async () => [] as { id: string }[]), deleteMany: deleteMany() },
 		socialSubscription: { deleteMany: deleteMany() },
-		socialEventLog: { findMany: vi.fn(async () => []), deleteMany: deleteMany() },
+		socialEventLog: { findMany: vi.fn(async () => [] as { id: string }[]), deleteMany: deleteMany() },
 		securityIncident: { deleteMany: deleteMany() },
 		verifySession: { deleteMany: deleteMany() },
 		guildLifecycle: {
@@ -104,7 +104,9 @@ describe('runDataRetention', () => {
 		const db = makeDb();
 		const batch = (start: number, size: number) => Array.from({ length: size }, (_, i) => ({ id: `log-${start + i}` }));
 		db.socialEventLog.findMany.mockResolvedValueOnce(batch(0, 5_000)).mockResolvedValueOnce(batch(5_000, 12));
-		db.socialEventLog.deleteMany.mockImplementation(async (args: { where: { id: { in: string[] } } }) => ({ count: args.where.id.in.length }));
+		db.socialEventLog.deleteMany.mockImplementation(async (args) => ({
+			count: (args as { where: { id: { in: string[] } } }).where.id.in.length
+		}));
 
 		const result = await runDataRetention(db as unknown as RetentionDb, makeDeps(), NOW);
 
