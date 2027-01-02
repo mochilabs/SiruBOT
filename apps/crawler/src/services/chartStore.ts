@@ -42,8 +42,9 @@ export class ChartStore {
 		return chart && this.now() - chart.fetchedAt <= MAX_AGE_MS ? chart : null;
 	}
 
+	/** `sources`에 적힌 순서예요. 곡을 미리 찾을 때 앞의 차트부터 준비돼요. */
 	public allEntries(): MusicChartEntry[] {
-		return [...this.charts.values()].flatMap((chart) => chart.entries);
+		return this.deps.sources.flatMap(({ id }) => this.charts.get(id)?.entries ?? []);
 	}
 
 	public async refresh(source: ChartSource): Promise<boolean> {

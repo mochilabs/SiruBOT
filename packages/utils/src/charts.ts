@@ -3,7 +3,10 @@ import { z } from 'zod';
 export const MUSIC_CHARTS = {
 	melon: { label: '멜론 TOP100' },
 	genie: { label: '지니 TOP100' },
-	apple: { label: 'Apple Music 한국 TOP100' }
+	'apple-kr': { label: 'Apple Music 한국 TOP100' },
+	'apple-jp': { label: 'Apple Music 일본 TOP100' },
+	'apple-us': { label: 'Apple Music 미국 TOP100' },
+	'apple-gb': { label: 'Apple Music 영국 TOP100' }
 } as const;
 
 export type MusicChartId = keyof typeof MUSIC_CHARTS;

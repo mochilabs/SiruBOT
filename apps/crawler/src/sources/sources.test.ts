@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseApple } from './apple.ts';
+import { createApple, parseApple } from './apple.ts';
 import { createGenie, parseGenie } from './genie.ts';
 import { parseMelon } from './melon.ts';
 
@@ -38,7 +38,13 @@ describe('지니 차트', () => {
 	});
 });
 
-describe('Apple Music 한국 차트', () => {
+describe('Apple Music 차트', () => {
+	it('차트 이름에 적힌 나라의 피드를 읽어요', async () => {
+		const fetchText = vi.fn(async () => '{"feed":{"results":[]}}');
+		await createApple('apple-jp').fetch(fetchText);
+		expect(fetchText).toHaveBeenCalledWith(expect.stringContaining('/v2/jp/'));
+	});
+
 	it('적힌 순서를 순위로 읽어요', () => {
 		const json = JSON.stringify({
 			feed: {

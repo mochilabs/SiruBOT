@@ -192,6 +192,8 @@ services:
         required: false
     environment:
       AUTH_KEY: ${AUTH_KEY:-local-dev-auth-key-32-chars-minimum-01}
+    volumes:
+      - crawler-data:/data
     restart: unless-stopped
 
   dashboard:
@@ -222,3 +224,4 @@ volumes:
   redis-data:
   postgres-data:
   storage-data:
+  crawler-data:
