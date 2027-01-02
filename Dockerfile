@@ -465,6 +465,10 @@ ENV VERSION=$VERSION
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 ENV SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT
 
+# 찾아 둔 유튜브 곡을 두는 곳. 볼륨을 붙일 때 이 소유권을 물려받아야 sirubot 사용자가 쓸 수 있어요.
+ENV CRAWLER_DATA_DIR=/data
+RUN mkdir -p /data && chown sirubot:nodejs /data
+
 # Copy built application
 COPY --from=builder-crawler --chown=sirubot:nodejs /app/apps/crawler/dist ./dist
 COPY --from=builder-crawler --chown=sirubot:nodejs /app/apps/crawler/package.json ./package.json
