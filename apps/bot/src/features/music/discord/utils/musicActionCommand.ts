@@ -2,6 +2,7 @@ import { Command } from '@sapphire/framework';
 import { COMMAND_NAMES, type CommandName } from '@sirubot/utils/commandNames';
 import { ApplicationIntegrationType, type ChatInputCommandInteraction, type SlashCommandBuilder } from 'discord.js';
 import { runSubcommandPreconditions } from '../../../../lib/subcommandDispatcher.ts';
+import { deletePanelNoticeLater } from '../../lavalink/panelNotice.ts';
 import type { CustomPlayer } from '../../lavalink/player/customPlayer.ts';
 import { musicMemberPreconditionError } from './preconditions.ts';
 
@@ -10,6 +11,8 @@ export interface MusicAction {
 	description: string;
 	preconditions: string[];
 	addOptions?(builder: SlashCommandBuilder): unknown;
+	/** 한 줄 결과만 답하는 명령은 고정 패널 채널에서 답을 잠시 뒤에 지워요. */
+	shortReply?: boolean;
 	run(interaction: ChatInputCommandInteraction<'cached'>): Promise<unknown>;
 }
 
@@ -40,5 +43,10 @@ export abstract class MusicActionCommand extends Command {
 
 		const player = this.container.audio.getPlayer(cached.guildId) as CustomPlayer | undefined;
 		if (player?.queue.current) this.container.playerNotifier.updateController(player);
+
+		if (this.action.shortReply) {
+			const reply = await cached.fetchReply().catch(() => null);
+			await deletePanelNoticeLater(this.container.guildService, cached.guildId, reply, this.container.guildJobScheduler);
+		}
 	}
 }

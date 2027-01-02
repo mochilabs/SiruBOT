@@ -42,7 +42,7 @@ export class MessageDeleteListener extends Listener {
 				const newCount = currentCount + 1;
 				deleteCountCache.set(guildId, newCount);
 
-				if (newCount === 3) {
+				if (newCount === 3 && message.id !== panelMessageId) {
 					if (message.channel.isSendable()) {
 						try {
 							const tooltip = await message.channel.send({

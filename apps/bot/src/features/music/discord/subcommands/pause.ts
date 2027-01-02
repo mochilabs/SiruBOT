@@ -7,6 +7,7 @@ export const name = 'pause' as const;
 export const description = '곡을 잠깐 멈춰요. 한 번 더 쓰면 이어서 틀어요.';
 export const descriptionEn = 'Pause the current track, or resume it if it is paused.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const shortReply = true;
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>): Promise<void> {
 	await interaction.deferReply();

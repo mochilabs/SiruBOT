@@ -69,6 +69,7 @@ const SCREENS: Record<SettingsScreen, ScreenLayout> = {
 		text: (guild) => [
 			`### ${emoji('music_note')} 음악, 재생`,
 			`컨트롤러: ${onOff(guild.enableController)}`,
+			guild.panelChannelId ? `-# 고정 패널 <#${guild.panelChannelId}>에는 이 설정과 관계없이 컨트롤러가 항상 보여요.` : null,
 			`자동재생: ${onOff(guild.related)}`,
 			repeatStatus(guild.repeat),
 			canUsePanelLyrics(guild) ? `고정 패널 실시간 가사: ${onOff(guild.panelLyrics)}` : null

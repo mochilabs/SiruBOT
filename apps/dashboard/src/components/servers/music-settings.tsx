@@ -183,7 +183,7 @@ function MusicSettingsPanel({ guildId, panelLyricsEnabled }: MusicSettingsProps)
               </Field>
               <SettingsToggleRow
                 title="재생 컨트롤러 메시지"
-                description="재생 중에 컨트롤러 메시지를 띄워요."
+                description="재생 중에 컨트롤러 메시지를 띄워요. 고정 패널 채널에서는 이 설정과 관계없이 항상 보여요."
                 control={<InstantSwitch binding={controller} aria-label="재생 컨트롤러 메시지" />}
               />
               {showPanelLyrics && (

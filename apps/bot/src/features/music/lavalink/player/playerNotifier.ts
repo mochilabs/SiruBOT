@@ -1,8 +1,10 @@
 import { ILogObj, Logger } from 'tslog';
 import { AppError } from '../../../../lib/appError.ts';
+import { ownedGuildChannel } from '../../../../lib/guildChannelChecks.ts';
+import { notice } from '../../../../lib/notice.ts';
 import { commandCode } from '../../../../lib/commandMention.ts';
 import type { Stoppable } from '../../../../lib/lifecycle.ts';
-import { MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type Message } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, type ButtonInteraction, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import { emoji } from '@sirubot/utils';
 import { Guild } from '@sirubot/prisma';
 
@@ -19,10 +21,13 @@ import { PanelLyrics } from './panelLyrics.ts';
 import { buildIdlePanelView, fetchPinnedPanelMessage, isPinnedPanelChannel, syncPinnedPanel } from './pinnedPanelSync.ts';
 import { lavalinkConfig, type LavalinkDeps } from '../deps.ts';
 import { isTtsClip } from '../requester.ts';
+import { deletePanelNoticeLater, scheduleMessageDelete } from '../panelNotice.ts';
 import { normalizeTrackEncoded } from '../trackEncoded.ts';
 import { thrownCode, thrownMessage, thrownStatus } from '../../../../lib/thrownError.ts';
 import * as guildChannels from '../../../../services/guildSettings/channels.ts';
 
+/** 다른 채널에 올린 지금 상태 카드는 갱신되지 않아서 이만큼 뒤에 지워요. */
+export const SNAPSHOT_LIFETIME_MS = 2 * 60_000;
 /** 예상한 위치와 이만큼 다르면 누군가 시간을 옮긴 것으로 봐요. */
 const SEEK_JUMP_MS = 2_000;
 /** 타이머가 조금 일찍 울려 앞 가사를 그리지 않게 더 기다려요. */
@@ -68,6 +73,7 @@ interface ScreenRecord {
 	state: DrawnState | null;
 }
 
+const SEND_PERMISSIONS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages];
 const FORBIDDEN_CODES = new Set<unknown>([50001, 50013]);
 
 const isForbidden = (error: unknown) => thrownStatus(error) === 403 || FORBIDDEN_CODES.has(thrownCode(error));
@@ -298,6 +304,52 @@ export class PlayerNotifier implements Stoppable {
 		const payload = { components: [components], allowedMentions: { roles: [], users: [] } };
 		if (interaction.deferred || interaction.replied) await interaction.editReply({ ...payload, flags: [MessageFlags.IsComponentsV2] });
 		else await interaction.reply({ ...payload, flags: [MessageFlags.IsComponentsV2, MessageFlags.SuppressNotifications] });
+		await this.expireSnapshot(player.guildId, interaction);
+	}
+
+	private async expireSnapshot(guildId: string, interaction: PlayerScreenInteraction): Promise<void> {
+		const scheduler = this.deps.guildJobScheduler;
+		if (!scheduler) return;
+		try {
+			const reply = await interaction.fetchReply();
+			if (!reply.flags.has(MessageFlags.Ephemeral)) await scheduleMessageDelete(scheduler, guildId, reply, SNAPSHOT_LIFETIME_MS);
+		} catch (error) {
+			this.logger.warn(`Failed to schedule the snapshot cleanup in guild ${guildId}: ${thrownMessage(error)}`);
+		}
+	}
+
+	/** 알림을 보내던 채널이 지워졌으면 고정 패널이나 음성 채널 채팅으로 옮겨요. */
+	public async relocate(player: CustomPlayer, deletedChannelId: string): Promise<void> {
+		const { guildId, textChannelId } = player;
+		if (this.stopped || !textChannelId) return;
+		const current = this.deps.client.channels.cache.get(textChannelId);
+		if (textChannelId !== deletedChannelId && !(current?.isThread() && current.parentId === deletedChannelId)) return;
+
+		const panelChannelId = await guildChannels.getPanelChannel(this.deps.guildService, guildId).catch(() => null);
+		const target = [panelChannelId, player.voiceChannelId]
+			.flatMap((id) => (id && id !== deletedChannelId ? (ownedGuildChannel(this.deps.client, guildId, id) ?? []) : []))
+			.find((channel) => {
+				const me = channel.guild.members.me;
+				return channel.isSendable() && me !== null && channel.permissionsFor(me).has(SEND_PERMISSIONS);
+			});
+		if (!target?.isSendable()) return;
+
+		this.controllerVersions.set(player, (this.controllerVersions.get(player) ?? 0) + 1);
+		this.resetControllerState(player);
+		player.textChannelId = target.id;
+
+		const track = player.queue.current;
+		if (!track || isTtsClip(track)) return;
+		try {
+			const sent = await target.send({
+				components: [notice(`${emoji('info')} 재생 알림을 보내던 채널이 지워져서 이제 여기에 알려 드려요.`)],
+				flags: [MessageFlags.IsComponentsV2]
+			});
+			await deletePanelNoticeLater(this.deps.guildService, guildId, sent, this.deps.guildJobScheduler);
+		} catch (error) {
+			this.logger.warn(`Failed to announce the new channel in guild ${guildId}: ${thrownMessage(error)}`);
+		}
+		await this.sendController(player);
 	}
 
 	public async stop(): Promise<void> {
@@ -313,12 +365,12 @@ export class PlayerNotifier implements Stoppable {
 		await this.sendQueue.drain();
 	}
 
-	/** 이 채널의 고정 패널이 실시간 가사를 보여주는지. 같은 채널에서 가사를 또 흘려보내면 수정 제한을 나눠 써요. */
 	/** 환경 변수로 실시간 가사를 꺼 두면 false예요. */
 	public get canShowLyrics(): boolean {
 		return this.panelLyrics !== null;
 	}
 
+	/** 이 채널의 고정 패널이 실시간 가사를 보여주는지. 같은 채널에서 가사를 또 흘려보내면 수정 제한을 나눠 써요. */
 	public async showsLyricsIn(guildId: string, channelId: string): Promise<boolean> {
 		if (!this.panelLyrics) return false;
 		const player = this.deps.audio?.getPlayer?.(guildId) as CustomPlayer | undefined;

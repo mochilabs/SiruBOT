@@ -8,6 +8,7 @@ export const name = 'repeat' as const;
 export const description = '반복을 켜거나 꺼요. 비우면 지금 설정을 보여줘요.';
 export const descriptionEn = 'Set the repeat mode.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const shortReply = true;
 
 export const addOptions = (builder: SlashCommandBuilder) =>
 	builder.addStringOption((option) =>

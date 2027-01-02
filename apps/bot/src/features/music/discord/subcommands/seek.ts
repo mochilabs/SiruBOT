@@ -8,6 +8,7 @@ export const name = 'seek' as const;
 export const description = '지금 곡의 원하는 시간으로 가요.';
 export const descriptionEn = 'Jump to a specific time in the current track.';
 export const preconditions = ['NodeAvailable', 'VoiceConnected', 'SameVoiceChannel', 'SongPlaying', 'DJOrAlone'];
+export const shortReply = true;
 
 export const addOptions = (builder: SlashCommandBuilder) =>
 	builder.addStringOption((option) =>
