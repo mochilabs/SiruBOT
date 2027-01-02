@@ -90,8 +90,8 @@ To rotate the signing key without dropping messages, change all three apps at ea
 
 ## Shutdown order
 
-- **bot** (`apps/bot/src/core/shutdown.ts`): refuse new interactions and messages → close the health server → save Lavalink node sessions to Redis → clean up the Lavalink handler and audio listeners → stop the shared Redis subscription (`container.redisSubscribers`) → stop state owners in `container.stoppables` (flush pending writes, clear timers; capped at 3 s by `apps/bot/src/lib/lifecycle.ts`) → flush the pending-write journal → disconnect Redis → disconnect the database → destroy the gateway client → destroy the shard client → flush Sentry.
-- **data-api** (`apps/data-api/src/shutdown.ts`): refuse new requests and end SSE streams → wait for running requests → stop the four schedulers (horoscope, memory tidy, ISRC enrichment, data retention) → stop the hubs (player, bot-profile, greeting, guild-data, player-web, jtc, security, bot-admin, panel, giveaway, ticket) → disconnect Redis → disconnect the database.
+- **bot** (`apps/bot/src/core/shutdown.ts`): refuse new interactions and messages → close the health server → save Lavalink node sessions to Redis → clean up the Lavalink handler and audio listeners → stop the shared Redis subscription (`container.redisSubscribers`) → stop state owners in `container.stoppables` (flush pending writes, clear timers; capped at 3 s by `apps/bot/src/lib/lifecycle.ts`) → flush the pending-write journal → disconnect the database and close the gateway client together → destroy the shard client → release the shards in Redis → disconnect Redis → flush Sentry.
+- **data-api** (`apps/data-api/src/shutdown.ts`): refuse new requests and end SSE streams → wait for running requests → stop the four schedulers (horoscope, memory tidy, ISRC enrichment, data retention) → stop the hubs (player, bot-profile, greeting, guild-data, player-web, playlist-import, jtc, security, bot-admin, panel, giveaway, ticket) → disconnect Redis → disconnect the database.
 - **shardmanager** (`apps/shardmanager/src/server.ts`): destroy the registry → close Fastify.
 - **storage** (`apps/storage/src/index.ts`): close Fastify. It has a local volume only, with no database or other connection.
 - **notifier** (`apps/notifier/src/shutdown.ts`): stop the pollers and close Fastify → wait for running requests and polls, then for alerts being sent → stop the hub → disconnect Redis → disconnect the database. The last 3 s of the total are kept for closing connections, and alerts still being sent at that point are lost.
@@ -101,6 +101,10 @@ Session save happens before Redis disconnects on purpose: changing the bot's ord
 Music keeps playing while the bot restarts. The bot leaves its Lavalink players alone and closes the gateway with a resumable code, so it stays in its voice channels. The next process has 300 s to take the players over (`RESUME_TIMEOUT_SECONDS`), which covers a deploy that also restarts the shard manager. Discord drops the voice state after about 90 to 120 s; the bot then rejoins and continues from the position the song stopped at, if someone is still in the channel. Once the 300 s are over, songs are restored from Redis at the estimated position. A bot that is stopped for good therefore stays in the voice channel for up to about two minutes.
 
 bot, data-api and notifier limit each step and stop after `SHUTDOWN_TIMEOUT_MS` in total (default 9 s, just under Docker's default `stop_grace_period` of 10 s). Keep it below the service's `stop_grace_period`: raise both together to give work in progress more time.
+
+## Lavalink outbound access
+
+The bot refuses song links that point or resolve to an internal address (`apps/bot/src/features/music/application/queryGuard.ts`). Lavalink resolves the name again and follows redirects by itself, so that check cannot stop DNS rebinding or a redirect to an internal host. Block outbound traffic from the Lavalink container to private, loopback, link-local and metadata addresses, except the hosts it needs, such as the TTS router.
 
 ## What the in-memory fallback means
 
